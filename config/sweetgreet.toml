@@ -1,0 +1,9 @@
+# Sweetgreet example config, with every key at its default.
+# Copy it to /etc/sweetgreet/config.toml and change what you like. It must be
+# readable by the greeter user.
+# Any key can also be set from the command line:
+#   sweetgreet --set background.color=#000000
+
+[background]
+# The background colour, as "#rrggbb"
+color = "#23262e"

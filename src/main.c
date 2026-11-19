@@ -1,16 +1,12 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/prctl.h>
 #include <unistd.h>
 
+#include "config/args.h"
+#include "config/config.h"
 #include "log.h"
-
-static const char usage[] = "Usage: sweetgreet [options]\n"
-			    "\n"
-			    "  -h, --help     show this help\n"
-			    "  -v, --version  show the version\n";
 
 // a closed stdio number goes to the next socket we open, and the log with it
 static bool stdio_open(void) {
@@ -32,20 +28,15 @@ int main(int argc, char **argv) {
 		log_error("cannot turn off core dumps: %m");
 		return EXIT_FAILURE;
 	}
-	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "-h") == 0 ||
-			strcmp(argv[i], "--help") == 0) {
-			fputs(usage, stdout);
-			return EXIT_SUCCESS;
-		}
-		if (strcmp(argv[i], "-v") == 0 ||
-			strcmp(argv[i], "--version") == 0) {
-			puts("sweetgreet " SWEETGREET_VERSION);
-			return EXIT_SUCCESS;
-		}
-		fprintf(stderr, "sweetgreet: unknown option '%s'\n%s", argv[i],
-			usage);
-		return 2;
+	struct args args;
+	args_parse(&args, argc, argv);
+	if (args.action == ARGS_HELP) {
+		fputs(args_usage, stdout);
+		return EXIT_SUCCESS;
+	}
+	if (args.action == ARGS_VERSION) {
+		puts("sweetgreet " SWEETGREET_VERSION);
+		return EXIT_SUCCESS;
 	}
 
 	if (!log_level_ok) {
@@ -53,5 +44,18 @@ int main(int argc, char **argv) {
 			 "using info");
 	}
 	log_info("starting Sweetgreet version=%s", SWEETGREET_VERSION);
+	struct config config;
+	bool config_ok = args.ok;
+	config_ok &= config_load(&config, args.config_path, args.no_config);
+	config_ok &=
+		config_override(&config, args.overrides, args.override_count);
+	config_log(&config);
+	if (args.action == ARGS_CHECK) {
+		if (!config_ok) {
+			log_error("--check found problems");
+			return EXIT_FAILURE;
+		}
+		log_info("--check found no problems");
+	}
 	return EXIT_SUCCESS;
 }

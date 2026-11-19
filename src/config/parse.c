@@ -39,10 +39,15 @@ static bool unknown(struct walk *w, size_t length) {
 	return fail(w, "%.*s: unknown key", (int)length, w->path);
 }
 
-// every type so far is written as a TOML string
+// a TOML boolean arrives as the text a flag would give
 static bool value(
 	struct walk *w, const struct config_key *key, toml_datum_t datum) {
-	if (datum.type != TOML_STRING) {
+	if (key->type == CONFIG_BOOL && datum.type == TOML_BOOLEAN) {
+		const char *text = datum.u.boolean ? "true" : "false";
+		return config_key_set(w->config, key, text, strlen(text),
+			w->error, w->error_size);
+	}
+	if (key->type == CONFIG_BOOL || datum.type != TOML_STRING) {
 		return config_key_fail(key, w->error, w->error_size);
 	}
 	return config_key_set(w->config, key, datum.u.str.ptr,

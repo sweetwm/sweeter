@@ -27,10 +27,14 @@ add_project_arguments(
 
 fs = import('fs')
 
+cairo = dependency('cairo')
+# system includes, so GLib's headers stay out of our warning flags
+pangocairo = dependency('pangocairo', include_type: 'system')
+libm = cc.find_library('m', required: false)
 wayland_client = dependency('wayland-client')
 xkbcommon = dependency('xkbcommon')
-# xdg_toplevel.configure_bounds arrived in 1.21
-wayland_protocols = dependency('wayland-protocols', version: '>= 1.21')
+# fractional-scale-v1 arrived in 1.31
+wayland_protocols = dependency('wayland-protocols', version: '>= 1.31')
 wayland_scanner = find_program(
 	dependency('wayland-scanner', native: true).get_variable('wayland_scanner'),
 	native: true,
@@ -58,6 +62,7 @@ sweetgreet = executable(
 	'sweetgreet',
 	'src/main.c',
 	'src/app/check.c',
+	'src/app/preview.c',
 	'src/app/run.c',
 	'src/app/signals.c',
 	'src/config/args.c',
@@ -74,14 +79,25 @@ sweetgreet = executable(
 	'src/input/keyboard.c',
 	'src/input/secret.c',
 	'src/log.c',
+	'src/render/text.c',
 	'src/sessions/exec.c',
+	'src/ui/clock.c',
+	'src/ui/draw.c',
+	'src/ui/place.c',
+	'src/ui/theme.c',
+	'src/ui/ui.c',
 	'src/utf8.c',
 	'src/wayland/buffer.c',
 	'src/wayland/display.c',
+	'src/wayland/panel.c',
+	'src/wayland/scale.c',
 	'src/wayland/seat.c',
 	'src/wayland/window.c',
 	include_directories: sweetgreet_inc,
 	dependencies: [
+		cairo,
+		libm,
+		pangocairo,
 		tomlc17_dep,
 		wayland_client,
 		xkbcommon,

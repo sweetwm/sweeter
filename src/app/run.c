@@ -10,6 +10,9 @@
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
+#include "render/text.h"
+#include "ui/clock.h"
+#include "ui/ui.h"
 #include "wayland/display.h"
 #include "wayland/window.h"
 
@@ -18,6 +21,7 @@ enum {
 	FD_SIGNAL,
 	FD_REPEAT,
 	FD_GREETD,
+	FD_CLOCK,
 	FD_COUNT,
 };
 
@@ -26,8 +30,11 @@ struct app {
 	struct window window;
 	struct input input;
 	struct conversation conversation;
+	struct clock clock;
+	struct ui_content content;
 	const struct timespec *start;
 	bool shown;
+	bool ui_shown;
 	int signal_fd;
 };
 
@@ -38,13 +45,19 @@ static double elapsed_ms(const struct timespec *start) {
 	       (double)(now.tv_nsec - start->tv_nsec) / 1e6;
 }
 
-// drawing from the loop makes a burst of events cost one frame; greetd is
-// reached only once the first frame is out
+// drawing from the loop makes a burst of events cost one frame; fonts and
+// greetd come only once the first frame is out
 static void render(struct app *app) {
 	if (window_render(&app->window) && !app->shown) {
+		wl_display_flush(app->display.wl);
 		log_info("first frame in %.1f ms", elapsed_ms(app->start));
 		app->shown = true;
+		text_prepare();
 		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
+	}
+	if (window_render_ui(&app->window, &app->content) && !app->ui_shown) {
+		log_info("first UI frame in %.1f ms", elapsed_ms(app->start));
+		app->ui_shown = true;
 	}
 }
 
@@ -78,6 +91,7 @@ static int run(struct app *app) {
 		[FD_WAYLAND] = {.fd = wl_display_get_fd(wl)},
 		[FD_SIGNAL] = {.fd = app->signal_fd, .events = POLLIN},
 		[FD_REPEAT] = {.fd = app->input.repeat_fd, .events = POLLIN},
+		[FD_CLOCK] = {.fd = app->clock.fd, .events = POLLIN},
 	};
 
 	for (;;) {
@@ -122,6 +136,10 @@ static int run(struct app *app) {
 		if (fds[FD_REPEAT].revents & POLLIN) {
 			input_repeat(&app->input);
 		}
+		if ((fds[FD_CLOCK].revents & POLLIN) &&
+			clock_update(&app->clock)) {
+			window_mark_dirty(&app->window, UI_CLOCK);
+		}
 		if (fds[FD_GREETD].revents) {
 			conversation_ready(
 				conversation, fds[FD_GREETD].revents);
@@ -140,11 +158,14 @@ lost:
 int app_run(const struct config *config, const struct timespec *start) {
 	struct app app = {
 		.input = {.repeat_fd = -1},
+		.clock = {.fd = -1},
+		.content = {.config = config},
 		.start = start,
 		.signal_fd = -1,
 	};
 	conversation_init(&app.conversation, config->accounts.default_user,
 		config->session.command);
+	ui_content_start(&app.content, &app.clock);
 	int status = EXIT_FAILURE;
 	if (signals_open(&app.signal_fd) &&
 		input_init(&app.input, &app.conversation) &&
@@ -157,6 +178,7 @@ int app_run(const struct config *config, const struct timespec *start) {
 	display_disconnect(&app.display);
 	input_finish(&app.input);
 	conversation_finish(&app.conversation);
+	clock_stop(&app.clock);
 	if (app.signal_fd >= 0) {
 		close(app.signal_fd);
 	}

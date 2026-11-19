@@ -8,6 +8,7 @@
 
 // each type joins with its first key
 enum config_type {
+	CONFIG_BOOL,
 	CONFIG_COLOR,
 	CONFIG_STRING,
 	// a string that splits as a desktop entry Exec line

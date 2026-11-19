@@ -5,12 +5,17 @@
 #include <stdint.h>
 
 #include "config/config.h"
+#include "ui/ui.h"
 #include "wayland/display.h"
 
-// the fullscreen toplevel and the background it shows
+struct panel;
+
+// the fullscreen toplevel, the background it shows and the UI parts on it
 struct window {
+	const struct display *display;
 	struct wl_surface *surface;
 	struct wp_viewport *viewport;
+	struct wp_fractional_scale_v1 *fractional;
 	struct xdg_surface *xdg_surface;
 	struct xdg_toplevel *toplevel;
 	struct wl_buffer *solid;
@@ -24,6 +29,20 @@ struct window {
 	uint32_t serial;
 	bool configure_pending;
 	bool attached;
+	// in 120ths, 0 until the compositor sends one
+	uint32_t fractional_scale;
+	int32_t buffer_scale;
+	// the UI waits for the compositor's scale, sent right after the first
+	// commit, or else for the first frame's callback
+	struct wl_callback *first_frame;
+	bool presented;
+	bool scale_known;
+	struct ui *ui;
+	struct panel *panels[UI_PARTS];
+	// the size or scale changed since the panels were placed
+	bool relayout;
+	// a failed UI waits for a new size or scale
+	bool ui_failed;
 };
 
 // asks for fullscreen and commits with no buffer
@@ -32,6 +51,12 @@ bool window_create(struct window *window, const struct display *display,
 
 // acks the latest configure and commits its size; true when it committed
 bool window_render(struct window *window);
+
+// creates, places and draws the UI once the first frame is shown; true when
+// a part committed
+bool window_render_ui(struct window *window, const struct ui_content *content);
+
+void window_mark_dirty(struct window *window, enum ui_part part);
 
 void window_destroy(struct window *window);
 

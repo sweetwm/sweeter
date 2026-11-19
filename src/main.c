@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -40,6 +41,8 @@ int main(int argc, char **argv) {
 		return EXIT_SUCCESS;
 	}
 
+	// dates in the user's language; numbers and parsing stay in C
+	setlocale(LC_TIME, "");
 	if (!log_level_ok) {
 		log_warn("SWEETGREET_LOG is not error, warn, info or debug; "
 			 "using info");
@@ -54,6 +57,9 @@ int main(int argc, char **argv) {
 	if (args.action == ARGS_CHECK) {
 		return app_check(&config, config_ok) ? EXIT_SUCCESS
 						     : EXIT_FAILURE;
+	}
+	if (args.action == ARGS_PREVIEW) {
+		return app_preview(&config, &args.preview);
 	}
 	return app_run(&config, &start);
 }

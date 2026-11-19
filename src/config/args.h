@@ -3,24 +3,36 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "config/config.h"
 
 enum {
 	ARGS_OVERRIDE_MAX = 32,
+	ARGS_PREVIEW_SIZE_MAX = 8192,
 };
 
 enum args_action {
 	ARGS_RUN,
 	ARGS_CHECK,
+	ARGS_PREVIEW,
 	ARGS_HELP,
 	ARGS_VERSION,
+};
+
+struct preview {
+	const char *path;
+	// the output's size in pixels, and its scale in 120ths
+	int32_t width;
+	int32_t height;
+	uint32_t scale;
 };
 
 struct args {
 	enum args_action action;
 	const char *config_path;
 	bool no_config;
+	struct preview preview;
 	// false once an argument was logged and skipped
 	bool ok;
 	// in command-line order, so a later flag wins

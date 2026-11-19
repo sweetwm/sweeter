@@ -5,6 +5,7 @@
 #include <string.h>
 #include <wayland-client.h>
 
+#include "fractional-scale-v1-client-protocol.h"
 #include "log.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/seat.h"
@@ -12,11 +13,14 @@
 
 // highest versions whose requests and events this code handles
 enum {
-	COMPOSITOR_VERSION = 4,
+	// 6 brings wl_surface.preferred_buffer_scale, the integer scale
+	COMPOSITOR_VERSION = 6,
+	SUBCOMPOSITOR_VERSION = 1,
 	SHM_VERSION = 1,
 	// 4 brings configure_bounds, the size to take from a 0x0 configure
 	WM_BASE_VERSION = 4,
 	VIEWPORTER_VERSION = 1,
+	FRACTIONAL_SCALE_VERSION = 1,
 	// 7 maps the keymap MAP_PRIVATE
 	SEAT_VERSION = 7,
 };
@@ -61,6 +65,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 	if (!display->compositor && is(interface, &wl_compositor_interface)) {
 		display->compositor = bind(registry, name,
 			&wl_compositor_interface, version, COMPOSITOR_VERSION);
+	} else if (!display->subcompositor &&
+		   is(interface, &wl_subcompositor_interface)) {
+		display->subcompositor =
+			bind(registry, name, &wl_subcompositor_interface,
+				version, SUBCOMPOSITOR_VERSION);
 	} else if (!display->shm && is(interface, &wl_shm_interface)) {
 		display->shm = bind(registry, name, &wl_shm_interface, version,
 			SHM_VERSION);
@@ -75,6 +84,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 		   is(interface, &wp_viewporter_interface)) {
 		display->viewporter = bind(registry, name,
 			&wp_viewporter_interface, version, VIEWPORTER_VERSION);
+	} else if (!display->fractional_scale &&
+		   is(interface, &wp_fractional_scale_manager_v1_interface)) {
+		display->fractional_scale = bind(registry, name,
+			&wp_fractional_scale_manager_v1_interface, version,
+			FRACTIONAL_SCALE_VERSION);
 	} else if (is(interface, &wl_seat_interface)) {
 		add_seat(display, name, version);
 	}
@@ -102,6 +116,9 @@ static const struct wl_registry_listener registry_listener = {
 static const char *missing_global(const struct display *display) {
 	if (!display->compositor) {
 		return wl_compositor_interface.name;
+	}
+	if (!display->subcompositor) {
+		return wl_subcompositor_interface.name;
 	}
 	if (!display->shm) {
 		return wl_shm_interface.name;
@@ -142,6 +159,11 @@ bool display_connect(struct display *display, struct input *input) {
 			missing);
 		return false;
 	}
+	if (!display->fractional_scale) {
+		log_info("the compositor does not offer %s; using integer "
+			 "scales",
+			wp_fractional_scale_manager_v1_interface.name);
+	}
 	return true;
 }
 
@@ -170,6 +192,10 @@ void display_disconnect(struct display *display) {
 		wl_list_remove(&seat->link);
 		seat_destroy(seat);
 	}
+	if (display->fractional_scale) {
+		wp_fractional_scale_manager_v1_destroy(
+			display->fractional_scale);
+	}
 	if (display->viewporter) {
 		wp_viewporter_destroy(display->viewporter);
 	}
@@ -178,6 +204,9 @@ void display_disconnect(struct display *display) {
 	}
 	if (display->shm) {
 		wl_shm_destroy(display->shm);
+	}
+	if (display->subcompositor) {
+		wl_subcompositor_destroy(display->subcompositor);
 	}
 	if (display->compositor) {
 		wl_compositor_destroy(display->compositor);

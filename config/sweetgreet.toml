@@ -27,8 +27,12 @@ default = ""
 avatar_dir = ""
 
 [session]
-# The session to start after the login, as a desktop entry Exec line,
-# for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
+# The session chosen at start: a file name from wayland-sessions/ under
+# $XDG_DATA_DIRS without .desktop, such as "sway", or its Name; empty for the
+# first by name
+default = ""
+# The session to start when no session file is found, as a desktop entry
+# Exec line, for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
 command = ""
 
 [input]

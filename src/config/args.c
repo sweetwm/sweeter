@@ -20,6 +20,7 @@ const char args_usage[] =
 	"background.color=#000000\n"
 	"  --color HEX       Same as --set background.color=HEX\n"
 	"  --user LOGIN      Same as --set accounts.default=LOGIN\n"
+	"  --session NAME    Same as --set session.default=NAME\n"
 	"  --check           Report problems with the config, then exit\n"
 	"  --preview FILE    Draw the screen to a PNG instead of running\n"
 	"  --size WxH        Output size in pixels for --preview "
@@ -28,13 +29,13 @@ const char args_usage[] =
 	"  --preview-state STATE\n"
 	"                    What the card shows in --preview: idle, typing,\n"
 	"                    revealed, visible, checking, failed, caps, info,\n"
-	"                    error or offline (default idle)\n"
+	"                    error, offline or menu (default idle)\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
 const char *const preview_state_names[PREVIEW_STATES] = {"idle", "typing",
 	"revealed", "visible", "checking", "failed", "caps", "info", "error",
-	"offline"};
+	"offline", "menu"};
 
 struct alias {
 	const char *flag;
@@ -44,6 +45,7 @@ struct alias {
 static const struct alias aliases[] = {
 	{"--color", "background.color"},
 	{"--user", "accounts.default"},
+	{"--session", "session.default"},
 };
 
 static bool is(const char *arg, const char *short_name, const char *name) {

@@ -41,6 +41,7 @@ static const struct config_key keys[] = {
 	KEY("date.format", CONFIG_STRING, date.format),
 	KEY("accounts.default", CONFIG_STRING, accounts.default_user),
 	KEY("accounts.avatar_dir", CONFIG_PATH, accounts.avatar_dir),
+	KEY("session.default", CONFIG_STRING, session.default_session),
 	KEY("session.command", CONFIG_COMMAND, session.command),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("theme.font", CONFIG_STRING, theme.font),

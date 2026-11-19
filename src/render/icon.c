@@ -97,3 +97,23 @@ void icon_person(cairo_t *cr, double x, double y, double size) {
 	cairo_restore(cr);
 	end(cr);
 }
+
+// <rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 8h18"/>
+void icon_session(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.8);
+	rounded(cr, 3, 4, 18, 14, 2);
+	cairo_move_to(cr, 3, 8);
+	cairo_line_to(cr, 21, 8);
+	end(cr);
+}
+
+// <path d="m6 9 6 6 6-6"/>, turned over when up
+void icon_chevron(cairo_t *cr, double x, double y, double size, bool up) {
+	begin(cr, x, y, size, 1.8);
+	double tip = up ? 9 : 15;
+	double ends = up ? 15 : 9;
+	cairo_move_to(cr, 6, ends);
+	cairo_line_to(cr, 12, tip);
+	cairo_line_to(cr, 18, ends);
+	end(cr);
+}

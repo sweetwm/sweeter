@@ -25,12 +25,13 @@ struct pointer {
 	enum ui_hit over;
 };
 
-static enum ui_hit hit(const struct pointer *pointer) {
+static enum ui_hit hit(const struct pointer *pointer, size_t *item) {
 	const struct window *window = pointer->display->window;
 	if (!pointer->surface || !window) {
 		return UI_HIT_NONE;
 	}
-	return window_hit(window, pointer->surface, pointer->x, pointer->y);
+	return window_hit(
+		window, pointer->surface, pointer->x, pointer->y, item);
 }
 
 static void set_shape(struct pointer *pointer, enum ui_hit over) {
@@ -38,7 +39,7 @@ static void set_shape(struct pointer *pointer, enum ui_hit over) {
 	if (pointer->shape) {
 		wp_cursor_shape_device_v1_set_shape(pointer->shape,
 			pointer->serial,
-			over != UI_HIT_NONE
+			over != UI_HIT_NONE && over != UI_HIT_MENU
 				? WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER
 				: WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT);
 	}
@@ -52,7 +53,8 @@ static void pointer_enter(void *data, struct wl_pointer *wl, uint32_t serial,
 	pointer->serial = serial;
 	pointer->x = wl_fixed_to_double(x);
 	pointer->y = wl_fixed_to_double(y);
-	set_shape(pointer, hit(pointer));
+	size_t item = 0;
+	set_shape(pointer, hit(pointer, &item));
 }
 
 static void pointer_leave(void *data, struct wl_pointer *wl, uint32_t serial,
@@ -73,7 +75,8 @@ static void pointer_motion(void *data, struct wl_pointer *wl, uint32_t time,
 	struct pointer *pointer = data;
 	pointer->x = wl_fixed_to_double(x);
 	pointer->y = wl_fixed_to_double(y);
-	enum ui_hit over = hit(pointer);
+	size_t item = 0;
+	enum ui_hit over = hit(pointer, &item);
 	if (over != pointer->over) {
 		set_shape(pointer, over);
 	}
@@ -89,14 +92,27 @@ static void pointer_button(void *data, struct wl_pointer *wl, uint32_t serial,
 	if (state != WL_POINTER_BUTTON_STATE_PRESSED || button != BUTTON_LEFT) {
 		return;
 	}
-	switch (hit(pointer)) {
+	size_t item = 0;
+	enum ui_hit over = hit(pointer, &item);
+	// a press anywhere else closes the menu, as Escape does
+	switch (over) {
 	case UI_HIT_EYE:
+		input_close_menu(input);
 		input_toggle_reveal(input);
 		break;
 	case UI_HIT_SUBMIT:
 		input_submit(input);
 		break;
+	case UI_HIT_SELECTOR:
+		input_toggle_menu(input);
+		break;
+	case UI_HIT_MENU_ITEM:
+		input_choose(input, item);
+		break;
 	case UI_HIT_NONE:
+		input_close_menu(input);
+		break;
+	case UI_HIT_MENU:
 		break;
 	}
 }

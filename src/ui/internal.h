@@ -58,6 +58,36 @@ struct ui_theme {
 	int32_t status_size;
 	int32_t caps_size;
 	int32_t caps_gap;
+	// the session selector, from the avatar's top edge
+	int32_t session_top;
+	int32_t session_height;
+	int32_t session_pad;
+	int32_t session_icon;
+	int32_t session_gap;
+	int32_t session_size;
+	// the menu: beside the card, a connector, then the box
+	int32_t menu_gap;
+	int32_t menu_width;
+	// its top above the selector's
+	int32_t menu_raise;
+	int32_t menu_pad;
+	int32_t menu_radius;
+	int32_t menu_head;
+	int32_t menu_head_size;
+	double menu_head_centre;
+	double menu_head_tracking;
+	int32_t menu_item;
+	int32_t menu_item_pad;
+	int32_t menu_item_radius;
+	int32_t menu_item_size;
+	int32_t tile_size;
+	int32_t tile_radius;
+	int32_t tile_text;
+	int32_t tag_size;
+	int32_t tag_pad;
+	int32_t tag_height;
+	// the letter tiles, one after another down the menu
+	struct color tiles[5];
 };
 
 extern const struct ui_theme ui_theme;
@@ -81,6 +111,13 @@ void ui_set_source(cairo_t *cr, struct color color, double alpha);
 void ui_rounded(cairo_t *cr, double left, double top, double right,
 	double bottom, double radius);
 
+// the soft ring around a focused pill, in physical pixels
+void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
+	uint32_t scale, struct color color);
+
+// the first character of a name, upper-cased when it is ASCII
+const char *ui_initial(const char *name, char out[5]);
+
 // what sits on the panel: avatar, names, field and status line
 bool ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 
@@ -89,6 +126,20 @@ void ui_draw_status(struct ui *ui, cairo_t *cr, int32_t width);
 
 // the eye shows while the field hides what is typed and takes keys
 bool ui_shows_eye(const struct ui_content *content);
+
+// the session row under the field, nothing without a session
+void ui_draw_selector(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
+
+void ui_draw_menu(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
+
+// the selector's box in a card part this wide
+struct ui_rect ui_selector_place(int32_t width);
+
+size_t ui_menu_rows(
+	const struct ui_content *content, int32_t height, size_t *first);
+
+enum ui_hit ui_hit_menu(const struct ui_content *content,
+	const struct ui_rect *rect, double x, double y, size_t *item);
 
 // the clock part's height for the lines the config shows
 int32_t ui_clock_height(const struct config *config);

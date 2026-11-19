@@ -3,6 +3,7 @@
 
 #include "app/app.h"
 #include "log.h"
+#include "sessions/sessions.h"
 
 // unset is fine: greetd sets it for the greeter, not for an admin's shell
 static bool socket_ok(void) {
@@ -45,9 +46,14 @@ bool app_check(const struct config *config, bool config_ok) {
 	bool ok = config_ok;
 	ok &= socket_ok();
 	ok &= avatar_dir_ok(config->accounts.avatar_dir);
-	if (!config->session.command[0]) {
-		log_warn("session.command is empty; a login has no session "
-			 "to start");
+	// none found is logged but not a failure: a build host has none
+	struct sessions sessions;
+	ok &= sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
+		config->session.command, config->session.default_session);
+	for (size_t i = 0; i < sessions.count; i++) {
+		const struct session *s = &sessions.list[i];
+		log_info("session %s: %s",
+			s->id[0] ? s->id : "(session.command)", s->entry.name);
 	}
 	if (!ok) {
 		log_error("--check found problems");

@@ -7,9 +7,8 @@
 #include "input/secret.h"
 #include "log.h"
 #include "sessions/exec.h"
+#include "sessions/sessions.h"
 #include "utf8.h"
-
-static const char *const session_env[] = {"XDG_SESSION_TYPE=wayland"};
 
 static bool online(const struct conversation *c) {
 	return c->socket.fd >= 0;
@@ -82,25 +81,37 @@ static void cancel(struct conversation *c, bool again) {
 	send_request(c, CONVERSATION_CANCELLING);
 }
 
+static void no_session(struct conversation *c, const char *why) {
+	log_error("%s", why);
+	snprintf(c->note, sizeof c->note, "No session to start");
+	c->note_error = true;
+	cancel(c, false);
+}
+
+// session.command has no desktop names, so it gets only the type
 static void start(struct conversation *c) {
+	const struct session *session = sessions_chosen(c->sessions);
 	struct command command;
-	if (!exec_split(c->command, strlen(c->command), &command) ||
-		command.count == 0) {
-		log_error("session.command is empty; no session to start");
-		snprintf(c->note, sizeof c->note, "No session to start");
-		c->note_error = true;
-		cancel(c, false);
+	if (!session || !exec_split(session->entry.exec,
+				strlen(session->entry.exec), &command)) {
+		no_session(c, "no session to start");
 		return;
 	}
+	char desktop[ENTRY_TEXT_SIZE + 32];
+	char current[ENTRY_TEXT_SIZE + 32];
+	snprintf(
+		desktop, sizeof desktop, "XDG_SESSION_DESKTOP=%s", session->id);
+	snprintf(current, sizeof current, "XDG_CURRENT_DESKTOP=%s",
+		session->entry.desktops[0] ? session->entry.desktops
+					   : session->id);
+	const char *env[] = {"XDG_SESSION_TYPE=wayland", desktop, current};
 	if (!greetd_request_start(c->socket.out, command.argv, command.count,
-		    session_env, 1)) {
-		log_error("session.command is too long to send to greetd");
-		snprintf(c->note, sizeof c->note, "No session to start");
-		c->note_error = true;
-		cancel(c, false);
+		    env, session->id[0] ? 3 : 1)) {
+		no_session(c, "the session's command is too long to send to "
+			      "greetd");
 		return;
 	}
-	log_info("authenticated; starting the session");
+	log_info("authenticated; starting %s", session->entry.name);
 	send_request(c, CONVERSATION_STARTING);
 }
 
@@ -190,10 +201,10 @@ static void handle(struct conversation *c, const struct greetd_reply *reply) {
 }
 
 void conversation_init(struct conversation *conversation, const char *user,
-	const char *command) {
+	const struct sessions *sessions) {
 	*conversation = (struct conversation){
 		.socket = {.fd = -1},
-		.command = command,
+		.sessions = sessions,
 	};
 	size_t length = strnlen(user, sizeof conversation->user - 1);
 	memcpy(conversation->user, user, length);

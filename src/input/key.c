@@ -51,6 +51,14 @@ enum key_action key_translate(struct xkb_state *state,
 	} else if (sym == XKB_KEY_Escape ||
 		   (ctrl && (sym == XKB_KEY_u || sym == XKB_KEY_U))) {
 		action = KEY_CLEAR;
+	} else if (sym == XKB_KEY_Tab) {
+		action = KEY_NEXT;
+	} else if (sym == XKB_KEY_ISO_Left_Tab) {
+		action = KEY_PREVIOUS;
+	} else if (sym == XKB_KEY_Up || sym == XKB_KEY_KP_Up) {
+		action = KEY_UP;
+	} else if (sym == XKB_KEY_Down || sym == XKB_KEY_KP_Down) {
+		action = KEY_DOWN;
 	}
 	if (action != KEY_NONE) {
 		if (compose) {

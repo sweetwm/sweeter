@@ -47,6 +47,17 @@ void ui_rounded(cairo_t *cr, double left, double top, double right,
 	cairo_close_path(cr);
 }
 
+void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
+	uint32_t scale, struct color color) {
+	double glow = round(ui_theme.field_glow * scale_factor(scale));
+	double radius = (bottom - top) / 2;
+	ui_rounded(cr, left - glow / 2, top - glow / 2, right + glow / 2,
+		bottom + glow / 2, radius + glow / 2);
+	ui_set_source(cr, color, 0.12);
+	cairo_set_line_width(cr, glow);
+	cairo_stroke(cr);
+}
+
 // the panel below the avatar's overhang, its border inside the edge
 static void draw_card(struct ui *ui, cairo_t *cr, int32_t width) {
 	const struct config *config = ui->content->config;
@@ -73,6 +84,8 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	int32_t width = scale_physical(ui->scale, rect->width);
 	if (part == UI_CLOCK) {
 		draw_clock(ui, cr, width);
+	} else if (part == UI_MENU) {
+		ui_draw_menu(ui, cr, rect);
 	} else {
 		draw_card(ui, cr, width);
 		if (!ui_draw_card(ui, cr, rect)) {

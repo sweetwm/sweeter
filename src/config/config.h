@@ -40,7 +40,11 @@ struct config {
 		char avatar_dir[CONFIG_PATH_SIZE];
 	} accounts;
 	struct {
-		// an Exec line, split by sessions/exec
+		// a session file's name without .desktop, or its Name; empty
+		// for the first
+		char default_session[CONFIG_STRING_SIZE];
+		// an Exec line, split by sessions/exec; used when no session
+		// file is found
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
 	struct {

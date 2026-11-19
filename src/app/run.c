@@ -15,6 +15,7 @@
 #include "input/input.h"
 #include "log.h"
 #include "render/text.h"
+#include "sessions/sessions.h"
 #include "ui/clock.h"
 #include "ui/field.h"
 #include "ui/ui.h"
@@ -42,6 +43,7 @@ struct app {
 	struct worker worker;
 	struct user user;
 	struct avatar avatar;
+	struct sessions sessions;
 	struct ui_content content;
 	const struct timespec *start;
 	bool shown;
@@ -74,6 +76,11 @@ static void follow(struct app *app) {
 		app->input.changed = false;
 		window_mark_dirty(&app->window, UI_CARD);
 	}
+	if (app->input.menu_changed) {
+		app->input.menu_changed = false;
+		window_relayout(&app->window);
+		window_mark_dirty(&app->window, UI_MENU);
+	}
 }
 
 // drawing from the loop makes a burst of events cost one frame; fonts, the
@@ -87,6 +94,10 @@ static void render(struct app *app) {
 		// without it the avatar shows initials
 		worker_start(&app->worker);
 		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
+		const struct config *config = app->content.config;
+		sessions_load(&app->sessions, getenv("XDG_DATA_DIRS"),
+			config->session.command,
+			config->session.default_session);
 	}
 	if (app->shown) {
 		follow(app);
@@ -228,15 +239,17 @@ int app_run(const struct config *config, const char *notice,
 		.field = &app.field,
 		.user = &app.user,
 		.avatar = &app.avatar,
+		.sessions = &app.sessions,
 		.notice = notice,
 	};
 	conversation_init(&app.conversation, config->accounts.default_user,
-		config->session.command);
+		&app.sessions);
 	avatar_init(&app.avatar, config->accounts.avatar_dir, &app.worker);
 	ui_content_start(&app.content, &app.clock);
 	int status = EXIT_FAILURE;
 	if (signals_open(&app.signal_fd) && field_init(&app.field) &&
-		input_init(&app.input, &app.conversation, &app.field) &&
+		input_init(&app.input, &app.conversation, &app.field,
+			&app.sessions) &&
 		display_connect(&app.display, &app.input) &&
 		window_create(
 			&app.window, &app.display, config->background.color)) {

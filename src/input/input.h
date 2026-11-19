@@ -2,19 +2,28 @@
 #define SWEETGREET_INPUT_INPUT_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 struct conversation;
 struct field;
 struct keyboard;
 struct secret;
+struct sessions;
 struct xkb_compose_table;
 struct xkb_context;
 struct xkb_state;
 
+// where Tab has put the keyboard
+enum input_focus {
+	INPUT_FOCUS_FIELD,
+	INPUT_FOCUS_SESSION,
+};
+
 struct input {
 	struct conversation *conversation;
 	const struct field *field;
+	struct sessions *sessions;
 	struct xkb_context *xkb;
 	struct xkb_compose_table *compose;
 	bool compose_loaded;
@@ -23,15 +32,21 @@ struct input {
 	// a hidden answer shows as typed; off again after each answer
 	bool revealed;
 	bool caps_lock;
+	enum input_focus focus;
+	// the session menu takes every key while open
+	bool menu_open;
+	size_t highlight;
 	// something the card shows changed; the loop takes it
 	bool changed;
+	// the menu opened, closed or moved its highlight
+	bool menu_changed;
 	int repeat_fd;
 	struct keyboard *repeat_keyboard;
 	uint32_t repeat_key;
 };
 
 bool input_init(struct input *input, struct conversation *conversation,
-	const struct field *field);
+	const struct field *field, struct sessions *sessions);
 
 void input_finish(struct input *input);
 
@@ -53,5 +68,13 @@ void input_status(struct input *input, struct xkb_state *state);
 void input_submit(struct input *input);
 
 void input_toggle_reveal(struct input *input);
+
+// the pointer on the session selector
+void input_toggle_menu(struct input *input);
+
+void input_close_menu(struct input *input);
+
+// a session from the menu, which closes
+void input_choose(struct input *input, size_t index);
 
 #endif

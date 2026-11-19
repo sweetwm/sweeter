@@ -11,6 +11,7 @@
 #include "log.h"
 #include "render/icon.h"
 #include "render/text.h"
+#include "sessions/sessions.h"
 #include "ui/field.h"
 #include "ui/internal.h"
 #include "ui/ui.h"
@@ -68,7 +69,7 @@ static cairo_surface_t *cut(cairo_surface_t *image, int32_t size) {
 	return out;
 }
 
-static const char *initial(const char *name, char out[5]) {
+const char *ui_initial(const char *name, char out[5]) {
 	size_t length = 1;
 	while (length < 4 && ((unsigned char)name[length] & 0xc0) == 0x80) {
 		length++;
@@ -124,7 +125,7 @@ static bool draw_face(struct ui *ui, cairo_t *cr, double x, double y,
 		return true;
 	}
 	char letter[5];
-	text_set(ui->initials, initial(content->user->name, letter));
+	text_set(ui->initials, ui_initial(content->user->name, letter));
 	ui_set_source(cr, config->theme.text, 1);
 	text_draw_centred(cr, ui->initials, 2 * x, y);
 	return true;
@@ -248,14 +249,18 @@ static void draw_text(struct ui *ui, cairo_t *cr, const struct ui_field *f,
 	PangoRectangle logical;
 	pango_layout_get_extents(layout, NULL, &logical);
 	double end = left + logical.width / (double)PANGO_SCALE;
+	// only the focused control shows a caret
+	bool focused = ui->content->input->focus == INPUT_FOCUS_FIELD;
 	ui_set_source(cr, color, 1);
 	if (state == FIELD_TYPING) {
 		text_draw(cr, layout, left, y);
-		draw_caret(ui, cr, fmin(end, left + width) + caret, y);
+		if (focused) {
+			draw_caret(ui, cr, fmin(end, left + width) + caret, y);
+		}
 		return;
 	}
 	text_draw(cr, layout, left + 2 * caret, y);
-	if (state != FIELD_CHECKING) {
+	if (focused && state != FIELD_CHECKING) {
 		draw_caret(ui, cr, left, y);
 	}
 }
@@ -276,15 +281,15 @@ static void draw_field(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	enum field_state state =
 		field_state(content->field, content->input->secret->length,
 			conversation_checking(content->conversation));
+	// Tab on the selector takes the ring, but never a failure's
+	bool focused = content->input->focus == INPUT_FOCUS_FIELD ||
+		       state == FIELD_FAILED;
 	struct color ring = state == FIELD_FAILED ? config->theme.error
-						  : config->theme.accent;
-
-	double glow = round(ui_theme.field_glow * s);
-	ui_rounded(cr, left - glow / 2, top - glow / 2, right + glow / 2,
-		bottom + glow / 2, radius + glow / 2);
-	ui_set_source(cr, ring, 0.12);
-	cairo_set_line_width(cr, glow);
-	cairo_stroke(cr);
+			    : focused		  ? config->theme.accent
+						  : config->theme.border;
+	if (focused) {
+		ui_glow(cr, left, top, right, bottom, ui->scale, ring);
+	}
 	ui_rounded(cr, left, top, right, bottom, radius);
 	ui_set_source(cr, config->theme.field, 1);
 	cairo_fill(cr);
@@ -293,7 +298,7 @@ static void draw_field(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	double in = line / 2;
 	ui_rounded(
 		cr, left + in, top + in, right - in, bottom - in, radius - in);
-	ui_set_source(cr, ring, 0.55);
+	ui_set_source(cr, ring, focused ? 0.55 : 1);
 	cairo_set_line_width(cr, line);
 	cairo_stroke(cr);
 
@@ -323,12 +328,28 @@ bool ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	}
 	draw_names(ui, cr, width);
 	draw_field(ui, cr, rect);
+	ui_draw_selector(ui, cr, rect);
 	ui_draw_status(ui, cr, width);
 	return true;
 }
 
-enum ui_hit ui_hit(const struct ui_content *content, const struct ui_rect *rect,
-	double x, double y) {
+static bool inside(const struct ui_rect *r, double x, double y) {
+	return x >= r->x && x < r->x + r->width && y >= r->y &&
+	       y < r->y + r->height;
+}
+
+enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
+	const struct ui_rect *rect, double x, double y, size_t *item) {
+	if (part == UI_MENU) {
+		return ui_hit_menu(content, rect, x, y, item);
+	}
+	if (part != UI_CARD) {
+		return UI_HIT_NONE;
+	}
+	struct ui_rect selector = ui_selector_place(rect->width);
+	if (content->sessions->count > 0 && inside(&selector, x, y)) {
+		return UI_HIT_SELECTOR;
+	}
 	bool eye = ui_shows_eye(content);
 	struct ui_field f = ui_field_place(rect->width, eye);
 	if (y < f.box.y || y >= f.box.y + f.box.height) {

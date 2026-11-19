@@ -21,8 +21,8 @@ sweetgreet - graphical greeter for greetd
 *--preview-state* _STATE_
 	What the card shows in *--preview*: _idle_, _typing_, _revealed_,
 	_visible_ (a visible prompt answered), _checking_, _failed_, _caps_
-	(Caps Lock on), _info_ or _error_ (a text from greetd), or _offline_
-	(no greetd). Default _idle_.
+	(Caps Lock on), _info_ or _error_ (a text from greetd), _offline_
+	(no greetd), or _menu_ (the session menu open). Default _idle_.
 
 *--check* [_options_]
 
@@ -32,16 +32,43 @@ sweetgreet - graphical greeter for greetd
 Wayland compositor, for example _cage -s -- sweetgreet_.
 
 It shows the clock and the date over *background.color*, and a card with the
-user's picture, full name and login name, the field, and one status line.
+user's picture, full name and login name, the field, the session selector
+and one status line.
 When *accounts.default* is empty, the field first asks for the login name.
 Then each prompt greetd sends shows in the field and takes the next answer
 and Enter, or a click on the arrow button. A hidden answer shows as dots; the
 eye shows it as typed. Escape at a prompt cancels it and starts over, and
 goes back to the login name when it was typed. After greetd accepts the
-session, *sweetgreet* exits and greetd starts *session.command*.
+session, *sweetgreet* exits and greetd starts the chosen session.
+
+# SESSIONS
+
+The sessions are the desktop entries in _wayland-sessions/_ under each
+directory of *XDG_DATA_DIRS* (_/usr/local/share:/usr/share_ when unset),
+sorted by name. A file name found in an earlier directory hides the same name
+in later ones. Entries with *Hidden* or *NoDisplay* set to _true_, and those
+whose *TryExec* program is not installed, are left out, and so are entries
+without a *Name* and a valid *Exec*. At most 16 are shown.
+
+The session starts with its *Exec* line, field codes removed, and with
+*XDG_SESSION_TYPE=wayland*, *XDG_SESSION_DESKTOP* set to the file name
+without _.desktop_, and *XDG_CURRENT_DESKTOP* set to its *DesktopNames*
+joined by colons, else to the file name. *session.default* picks the
+session shown first. When no file is found, *session.command* is the one
+session, started with only *XDG_SESSION_TYPE*, and the status line says
+so.
+
+# KEYBOARD
+
+Tab and Shift+Tab move between the field and the session selector. On the
+selector, Enter or an arrow key opens the menu, and typing goes back to the
+field. In the menu the arrow keys move, Enter picks a session, and Escape or
+Tab closes it. Escape otherwise cancels a prompt, as above, or clears the
+field.
 
 The status line shows greetd's latest text, else that Caps Lock is on, else
-that the configuration file was ignored, else why greetd cannot be reached.
+that the configuration file was ignored, else why greetd cannot be reached,
+else that no session file was found.
 After a refused answer the field is outlined for a moment, and an empty Enter
 does nothing until then.
 
@@ -71,12 +98,17 @@ logged and ignored; it never stops the greeter from starting.
 *--user* _LOGIN_
 	Same as *--set accounts.default=*_LOGIN_.
 
+*--session* _NAME_
+	Same as *--set session.default=*_NAME_.
+
 *--check*
-	Report problems with the configuration, the flags, *GREETD_SOCK* and
-	*accounts.avatar_dir*, then exit. Exits 1 if the configuration file or
-	a flag was refused, if *GREETD_SOCK* is set but is not a socket, or if
-	*accounts.avatar_dir* is set but is not a directory. An unset *GREETD_SOCK* is
-	fine: greetd sets it only for the greeter.
+	Report problems with the configuration, the flags, *GREETD_SOCK*,
+	*accounts.avatar_dir* and the sessions, and list the sessions found,
+	then exit. Exits 1 if the configuration file or a flag was refused, if
+	*GREETD_SOCK* is set but is not a socket, if *accounts.avatar_dir* is
+	set but is not a directory, or if *session.default* names no session
+	found. An unset *GREETD_SOCK* is fine: greetd sets it only for the
+	greeter.
 
 *-h*, *--help*
 	Print help and exit.

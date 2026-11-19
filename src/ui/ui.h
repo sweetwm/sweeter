@@ -4,6 +4,7 @@
 #include <cairo.h>
 #include <pango/pango.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "render/text.h"
@@ -14,12 +15,16 @@ struct config;
 struct conversation;
 struct field;
 struct input;
+struct sessions;
 struct user;
 
-// each part is its own subsurface, so a clock tick never redraws the card
+// each part is its own subsurface, so a clock tick never redraws the card;
+// later parts stack above earlier ones
 enum ui_part {
 	UI_CLOCK,
 	UI_CARD,
+	// the session menu, mapped while open
+	UI_MENU,
 	UI_PARTS,
 };
 
@@ -31,11 +36,15 @@ struct ui_rect {
 	int32_t height;
 };
 
-// what the pointer can press on the card
+// what the pointer can press
 enum ui_hit {
 	UI_HIT_NONE,
 	UI_HIT_EYE,
 	UI_HIT_SUBMIT,
+	UI_HIT_SELECTOR,
+	// the menu's box, which a click leaves open
+	UI_HIT_MENU,
+	UI_HIT_MENU_ITEM,
 };
 
 // what the UI shows, shared by every scale it is drawn at
@@ -47,6 +56,7 @@ struct ui_content {
 	const struct field *field;
 	const struct user *user;
 	const struct avatar *avatar;
+	const struct sessions *sessions;
 	// a refused config file, empty for none
 	const char *notice;
 };
@@ -68,6 +78,11 @@ struct ui {
 	// the dots of a hidden answer, larger and spaced apart
 	PangoLayout *mask;
 	PangoLayout *status;
+	PangoLayout *session;
+	PangoLayout *menu_head;
+	PangoLayout *menu_item;
+	PangoLayout *menu_tile;
+	PangoLayout *menu_tag;
 	// the time's digits at this scale, measured on first draw
 	struct text_digits digits;
 	cairo_surface_t *avatar;
@@ -95,9 +110,10 @@ void ui_set_scale(struct ui *ui, uint32_t scale);
 bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
 
-// x and y are logical pixels on the card part that ui_place put at rect
-enum ui_hit ui_hit(const struct ui_content *content, const struct ui_rect *rect,
-	double x, double y);
+// x and y are logical pixels on the part that ui_place put at rect; item is
+// the menu row under a UI_HIT_MENU_ITEM
+enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
+	const struct ui_rect *rect, double x, double y, size_t *item);
 
 void ui_destroy(struct ui *ui);
 

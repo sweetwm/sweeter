@@ -3,6 +3,7 @@
 #include "input/input.h"
 #include "render/icon.h"
 #include "render/text.h"
+#include "sessions/sessions.h"
 #include "ui/internal.h"
 #include "ui/ui.h"
 #include "wayland/scale.h"
@@ -14,6 +15,7 @@ enum status_kind {
 	STATUS_CAPS_LOCK,
 	STATUS_NOTICE,
 	STATUS_OFFLINE,
+	STATUS_SESSIONS,
 };
 
 // greetd explains the attempt, Caps Lock fails it, the setup can wait
@@ -36,6 +38,13 @@ static enum status_kind status(
 		*text = c->offline;
 		return STATUS_OFFLINE;
 	}
+	const struct sessions *sessions = content->sessions;
+	if (sessions->count == 0 || sessions->fallback) {
+		*text = sessions->fallback ? "No session files; using "
+					     "session.command"
+					   : "No sessions found";
+		return STATUS_SESSIONS;
+	}
 	return STATUS_NONE;
 }
 
@@ -55,6 +64,7 @@ void ui_draw_status(struct ui *ui, cairo_t *cr, int32_t width) {
 		break;
 	case STATUS_CAPS_LOCK:
 	case STATUS_NOTICE:
+	case STATUS_SESSIONS:
 		color = config->theme.warning;
 		break;
 	case STATUS_ERROR:

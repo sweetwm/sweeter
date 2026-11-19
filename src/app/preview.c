@@ -9,6 +9,7 @@
 #include "input/input.h"
 #include "input/secret.h"
 #include "log.h"
+#include "sessions/sessions.h"
 #include "ui/clock.h"
 #include "ui/field.h"
 #include "ui/ui.h"
@@ -116,6 +117,7 @@ static void converse(struct conversation *c, enum preview_state state) {
 	case PREVIEW_TYPING:
 	case PREVIEW_REVEALED:
 	case PREVIEW_CAPS:
+	case PREVIEW_MENU:
 	case PREVIEW_STATES:
 		break;
 	}
@@ -141,15 +143,24 @@ int app_preview(const struct config *config, const char *notice,
 		return EXIT_FAILURE;
 	}
 	secret_append(secret, sample(state), strlen(sample(state)));
+	// as greetd's environment would give them, so the menu is the real one
+	struct sessions sessions;
+	sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
+		config->session.command, config->session.default_session);
+	bool menu = state == PREVIEW_MENU;
 	struct input input = {
 		.secret = secret,
+		.sessions = &sessions,
 		.repeat_fd = -1,
 		.revealed = state == PREVIEW_REVEALED,
 		.caps_lock = state == PREVIEW_CAPS,
+		.focus = menu ? INPUT_FOCUS_SESSION : INPUT_FOCUS_FIELD,
+		.menu_open = menu && sessions.count > 0,
+		.highlight = sessions.chosen,
 	};
 	struct conversation conversation;
-	conversation_init(&conversation, config->accounts.default_user,
-		config->session.command);
+	conversation_init(
+		&conversation, config->accounts.default_user, &sessions);
 	converse(&conversation, state);
 	struct field field = {
 		.timer_fd = -1,
@@ -168,6 +179,7 @@ int app_preview(const struct config *config, const char *notice,
 		.field = &field,
 		.user = &user,
 		.avatar = &avatar,
+		.sessions = &sessions,
 		.notice = notice,
 	};
 	ui_content_start(&content, &clock);

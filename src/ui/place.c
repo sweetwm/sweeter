@@ -1,4 +1,6 @@
 #include "config/config.h"
+#include "input/input.h"
+#include "sessions/sessions.h"
 #include "ui/internal.h"
 #include "ui/ui.h"
 #include "wayland/scale.h"
@@ -7,6 +9,9 @@ bool ui_shows(const struct ui_content *content, enum ui_part part) {
 	const struct config *config = content->config;
 	if (part == UI_CLOCK) {
 		return config->clock.enabled || config->date.enabled;
+	}
+	if (part == UI_MENU) {
+		return content->sessions->count > 0;
 	}
 	return true;
 }
@@ -72,6 +77,55 @@ static struct column stack(
 	return c;
 }
 
+size_t ui_menu_rows(
+	const struct ui_content *content, int32_t height, size_t *first) {
+	const struct ui_theme *t = &ui_theme;
+	int32_t room = (height - 2 * t->menu_pad - t->menu_head) / t->menu_item;
+	size_t count = content->sessions->count;
+	size_t rows = room < 0 ? 0 : (size_t)room;
+	rows = rows < count ? rows : count;
+	size_t highlight = content->input->highlight;
+	*first = rows > 0 && highlight >= rows ? highlight - rows + 1 : 0;
+	return rows;
+}
+
+// beside the card at the selector, as in the mockup, when that fits;
+// otherwise over the card under the selector, raised to fit
+static bool place_menu(const struct ui_content *content,
+	const struct ui_rect *card, int32_t width, int32_t height, int32_t step,
+	struct ui_rect *rect) {
+	const struct ui_theme *t = &ui_theme;
+	int32_t want = 2 * t->menu_pad + t->menu_head +
+		       (int32_t)content->sessions->count * t->menu_item;
+	*rect = (struct ui_rect){
+		.x = card->x + card->width,
+		.y = snap(card->y + t->session_top - t->menu_raise, step),
+		.width = round_up(t->menu_gap + t->menu_width, step),
+		.height = round_up(want, step),
+	};
+	if (rect->x + rect->width <= width &&
+		rect->y + rect->height <= height) {
+		return true;
+	}
+	// never as wide as the side placement, which has the connector
+	rect->width = fit(t->menu_width, width, step);
+	rect->x = snap(card->x + (card->width - rect->width) / 2, step);
+	if (rect->x + rect->width > width) {
+		rect->x = (width - rect->width) / step * step;
+	}
+	rect->y = round_up(
+		card->y + t->session_top + t->session_height + t->menu_pad,
+		step);
+	if (rect->height > height) {
+		rect->height = height / step * step;
+	}
+	if (rect->y + rect->height > height) {
+		rect->y = (height - rect->height) / step * step;
+	}
+	size_t first = 0;
+	return ui_menu_rows(content, rect->height, &first) > 0;
+}
+
 bool ui_place(const struct ui_content *content, enum ui_part part,
 	int32_t width, int32_t height, uint32_t scale, struct ui_rect *rect) {
 	if (width <= 0 || height <= 0 || width > SCALE_SIDE_MAX ||
@@ -80,7 +134,8 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 	}
 	int32_t step = scale_step(scale);
 	struct column c = stack(content, height, step);
-	if (part == UI_CLOCK && !c.clock) {
+	if ((part == UI_CLOCK && !c.clock) ||
+		(part == UI_MENU && !content->input->menu_open)) {
 		return false;
 	}
 	int32_t want =
@@ -94,6 +149,10 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 		.width = w,
 		.height = part == UI_CLOCK ? c.clock_height : c.card_height,
 	};
+	if (part == UI_MENU) {
+		struct ui_rect card = *rect;
+		return place_menu(content, &card, width, height, step, rect);
+	}
 	return true;
 }
 

@@ -354,15 +354,21 @@ void window_mark_dirty(struct window *window, enum ui_part part) {
 	}
 }
 
-// pointer coordinates on the card part are its logical pixels
+void window_relayout(struct window *window) {
+	window->relayout = true;
+}
+
+// pointer coordinates on a part are its logical pixels
 enum ui_hit window_hit(const struct window *window,
-	const struct wl_surface *surface, double x, double y) {
-	const struct panel *panel = window->panels[UI_CARD];
-	if (!window->ui || !panel || panel->hidden ||
-		panel->surface != surface) {
-		return UI_HIT_NONE;
+	const struct wl_surface *surface, double x, double y, size_t *item) {
+	for (int i = 0; window->ui && i < UI_PARTS; i++) {
+		const struct panel *panel = window->panels[i];
+		if (panel && !panel->hidden && panel->surface == surface) {
+			return ui_hit(window->ui->content, (enum ui_part)i,
+				&panel->rect, x, y, item);
+		}
 	}
-	return ui_hit(window->ui->content, &panel->rect, x, y);
+	return UI_HIT_NONE;
 }
 
 // the UI and the roles go before their surface, the buffer after it

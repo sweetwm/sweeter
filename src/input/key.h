@@ -13,6 +13,11 @@ enum key_action {
 	KEY_BACKSPACE,
 	KEY_CLEAR,
 	KEY_SUBMIT,
+	// Tab and Shift+Tab move the focus
+	KEY_NEXT,
+	KEY_PREVIOUS,
+	KEY_UP,
+	KEY_DOWN,
 };
 
 enum { KEY_TEXT_SIZE = 64 };

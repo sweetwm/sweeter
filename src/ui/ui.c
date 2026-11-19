@@ -42,6 +42,20 @@ static void set_fonts(struct ui *ui) {
 	text_set_font(ui->mask, font, ui_theme.mask_size * s, column);
 	text_set_spacing(ui->mask, ui_theme.mask_spacing * s);
 	text_set_font(ui->status, font, ui_theme.status_size * s, column);
+	const struct ui_theme *t = &ui_theme;
+	double label =
+		column -
+		2.0 * (t->session_pad + t->session_icon + t->session_gap) * s;
+	text_set_font(ui->session, font, t->session_size * s, label);
+	double menu = t->menu_width * s;
+	text_set_font(ui->menu_head, font, t->menu_head_size * s, menu);
+	text_set_weight(ui->menu_head, PANGO_WEIGHT_SEMIBOLD);
+	text_set_spacing(ui->menu_head, t->menu_head_tracking * s);
+	// the label's width depends on the tag beside it
+	text_set_font(ui->menu_item, font, t->menu_item_size * s, menu);
+	text_set_font(ui->menu_tile, font, t->tile_text * s, t->tile_size * s);
+	text_set_weight(ui->menu_tile, PANGO_WEIGHT_BOLD);
+	text_set_font(ui->menu_tag, font, t->tag_size * s, menu);
 }
 
 struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
@@ -61,12 +75,21 @@ struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
 		.entry = text_layout_create(),
 		.mask = text_layout_create(),
 		.status = text_layout_create(),
+		.session = text_layout_create(),
+		.menu_head = text_layout_create(),
+		.menu_item = text_layout_create(),
+		.menu_tile = text_layout_create(),
+		.menu_tag = text_layout_create(),
 	};
-	if (!ui->time || !ui->date || !ui->name || !ui->login ||
-		!ui->initials || !ui->entry || !ui->mask || !ui->status) {
-		log_error("failed to create the UI's text layouts");
-		ui_destroy(ui);
-		return NULL;
+	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
+		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
+		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag};
+	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
+		if (!layouts[i]) {
+			log_error("failed to create the UI's text layouts");
+			ui_destroy(ui);
+			return NULL;
+		}
 	}
 	set_fonts(ui);
 	return ui;
@@ -86,7 +109,8 @@ void ui_destroy(struct ui *ui) {
 		return;
 	}
 	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
-		ui->initials, ui->entry, ui->mask, ui->status};
+		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
+		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag};
 	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
 		if (layouts[i]) {
 			g_object_unref(layouts[i]);

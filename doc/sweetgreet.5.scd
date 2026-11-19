@@ -69,15 +69,21 @@ line.
 
 # SESSION
 
+*session.default*
+	The session chosen at start: a session file's name without _.desktop_,
+	such as _sway_, else its *Name*. Empty, or a name not found, chooses the
+	first by name. See *sweetgreet*(1) for where sessions come from.
+	Default _""_.
+
 *session.command*
-	The session greetd starts after the login, as a desktop entry *Exec*
-	line: arguments split at spaces, double quotes around an argument with
-	spaces, and inside them a backslash before _"_, _`_, _$_ and _\\_. Field
-	codes such as _%U_ are dropped and _%%_ is a percent sign. At most 1023
-	bytes and 64 arguments. greetd runs it through the user's shell, and
-	*sweetgreet* quotes every argument so the shell gets them back exactly.
-	It starts with *XDG_SESSION_TYPE=wayland*. Empty means a login has no
-	session to start. Default _""_.
+	The session to start when no session file is found, as a desktop entry
+	*Exec* line: arguments split at spaces, double quotes around an argument
+	with spaces, and inside them a backslash before _"_, _`_, _$_ and _\\_.
+	Field codes such as _%U_ are dropped and _%%_ is a percent sign. At most
+	1023 bytes and 64 arguments. greetd runs it through the user's shell,
+	and *sweetgreet* quotes every argument so the shell gets them back
+	exactly. It starts with *XDG_SESSION_TYPE=wayland*. Empty, with no
+	session file, means a login has no session to start. Default _""_.
 
 # THEME
 
@@ -106,7 +112,8 @@ line.
 	The card's fill, usually see-through. Default _"#282c369e"_.
 
 *theme.border*
-	The card's edge. Default _"#ffffff14"_.
+	The edges of the card, the session selector and its menu. Default
+	_"#ffffff14"_.
 
 *theme.field*
 	The field's fill, and the arrow on its button. Default _"#1f2229"_.
@@ -129,7 +136,7 @@ line.
 color = "#1a1b26"
 
 [session]
-command = "sway --unsupported-gpu"
+default = "sway"
 ```
 
 # SEE ALSO

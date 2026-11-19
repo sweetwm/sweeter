@@ -9,6 +9,7 @@
 #include "greetd/socket.h"
 
 struct secret;
+struct sessions;
 
 // a text shown on screen; longer ones are cut, and ellipsized when drawn
 enum { CONVERSATION_TEXT_SIZE = 512 };
@@ -48,13 +49,13 @@ struct conversation {
 	bool again;
 	// greetd refused an answer; the caller takes it to show the failure
 	bool refused;
-	// session.command, split when the session starts
-	const char *command;
+	// the chosen one starts once authenticated
+	const struct sessions *sessions;
 };
 
 // user may be empty; nothing is sent before conversation_connect
 void conversation_init(struct conversation *conversation, const char *user,
-	const char *command);
+	const struct sessions *sessions);
 
 void conversation_connect(struct conversation *conversation, const char *path);
 

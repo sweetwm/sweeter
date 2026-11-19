@@ -1,11 +1,9 @@
 #include "input/input.h"
 
-#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <sys/timerfd.h>
 #include <time.h>
 #include <unistd.h>
@@ -13,9 +11,11 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "greetd/conversation.h"
+#include "input/compose.h"
 #include "input/keyboard.h"
 #include "input/secret.h"
 #include "log.h"
+#include "sessions/sessions.h"
 #include "ui/field.h"
 
 // through our logger, so its lines look like ours
@@ -33,10 +33,11 @@ __attribute__((format(printf, 3, 0))) static void log_xkb(
 }
 
 bool input_init(struct input *input, struct conversation *conversation,
-	const struct field *field) {
+	const struct field *field, struct sessions *sessions) {
 	*input = (struct input){
 		.conversation = conversation,
 		.field = field,
+		.sessions = sessions,
 		.repeat_fd = -1,
 	};
 	// compositor keymaps arrive compiled, so xkb never reads its include
@@ -65,63 +66,6 @@ void input_finish(struct input *input) {
 	xkb_compose_table_unref(input->compose);
 	xkb_context_unref(input->xkb);
 	*input = (struct input){.repeat_fd = -1};
-}
-
-// a FIFO among the Compose files would block the loop as xkbcommon reads it
-static bool user_files_regular(void) {
-	char paths[3][PATH_MAX] = {{0}};
-	const char *file = getenv("XCOMPOSEFILE");
-	const char *xdg = getenv("XDG_CONFIG_HOME");
-	const char *home = getenv("HOME");
-	// past PATH_MAX xkbcommon cannot open it either, so it is not checked
-	int length[3] = {0};
-	if (file) {
-		length[0] = snprintf(paths[0], PATH_MAX, "%s", file);
-	}
-	if (xdg && xdg[0] == '/') {
-		length[1] = snprintf(paths[1], PATH_MAX, "%s/XCompose", xdg);
-	} else if (home) {
-		length[1] = snprintf(
-			paths[1], PATH_MAX, "%s/.config/XCompose", home);
-	}
-	if (home) {
-		length[2] = snprintf(paths[2], PATH_MAX, "%s/.XCompose", home);
-	}
-	for (size_t i = 0; i < 3; i++) {
-		struct stat info;
-		if (length[i] > 0 && length[i] < PATH_MAX &&
-			stat(paths[i], &info) == 0 && !S_ISREG(info.st_mode)) {
-			log_warn("%s is not a regular file", paths[i]);
-			return false;
-		}
-	}
-	return true;
-}
-
-// the locale xkbcommon documents for Compose
-static const char *compose_locale(void) {
-	const char *names[] = {"LC_ALL", "LC_CTYPE", "LANG"};
-	for (size_t i = 0; i < 3; i++) {
-		const char *value = getenv(names[i]);
-		if (value && value[0]) {
-			return value;
-		}
-	}
-	return "C";
-}
-
-static void load_compose(struct input *input) {
-	input->compose_loaded = true;
-	const char *locale = compose_locale();
-	if (user_files_regular()) {
-		input->compose = xkb_compose_table_new_from_locale(
-			input->xkb, locale, XKB_COMPOSE_COMPILE_NO_FLAGS);
-	}
-	if (!input->compose) {
-		log_warn("no Compose table for locale \"%s\"; dead keys and "
-			 "Compose type nothing",
-			locale);
-	}
 }
 
 static struct timespec from_ns(int64_t ns) {
@@ -177,6 +121,94 @@ static void submit(struct input *input) {
 	input->changed = true;
 }
 
+static void open_menu(struct input *input) {
+	if (input->sessions->count > 0) {
+		input->menu_open = true;
+		input->highlight = input->sessions->chosen;
+		input->menu_changed = input->changed = true;
+	}
+}
+
+void input_close_menu(struct input *input) {
+	if (input->menu_open) {
+		input->menu_open = false;
+		input->menu_changed = input->changed = true;
+	}
+}
+
+void input_choose(struct input *input, size_t index) {
+	if (index < input->sessions->count) {
+		input->sessions->chosen = index;
+	}
+	input_close_menu(input);
+}
+
+// true when the highlight moved, so a held arrow repeats
+static bool menu_key(struct input *input, enum key_action action, bool repeat) {
+	size_t old = input->highlight;
+	switch (action) {
+	case KEY_UP:
+		input->highlight -= old > 0;
+		break;
+	case KEY_DOWN:
+		input->highlight += old + 1 < input->sessions->count;
+		break;
+	case KEY_SUBMIT:
+		if (!repeat) {
+			input_choose(input, old);
+		}
+		break;
+	case KEY_NEXT:
+	case KEY_PREVIOUS:
+	case KEY_CLEAR:
+		input_close_menu(input);
+		break;
+	case KEY_NONE:
+	case KEY_TEXT:
+	case KEY_COMPOSED:
+	case KEY_BACKSPACE:
+		break;
+	}
+	input->menu_changed |= input->highlight != old;
+	return input->highlight != old;
+}
+
+// Tab swaps the field and the selector; on the selector Enter and the arrows
+// open the menu, and typing goes back to the field, true when it took the key
+static bool focus_key(struct input *input, enum key_action action) {
+	bool selector = input->focus == INPUT_FOCUS_SESSION;
+	if (action == KEY_NEXT || action == KEY_PREVIOUS) {
+		if (selector || input->sessions->count > 0) {
+			input->focus = selector ? INPUT_FOCUS_FIELD
+						: INPUT_FOCUS_SESSION;
+			input->changed = true;
+		}
+		return true;
+	}
+	if (!selector) {
+		return false;
+	}
+	switch (action) {
+	case KEY_SUBMIT:
+	case KEY_UP:
+	case KEY_DOWN:
+		open_menu(input);
+		return true;
+	case KEY_TEXT:
+	case KEY_COMPOSED:
+	case KEY_BACKSPACE:
+		input->focus = INPUT_FOCUS_FIELD;
+		input->changed = true;
+		return false;
+	case KEY_NONE:
+	case KEY_CLEAR:
+	case KEY_NEXT:
+	case KEY_PREVIOUS:
+		break;
+	}
+	return false;
+}
+
 static bool edits(enum key_action action) {
 	return action == KEY_TEXT || action == KEY_BACKSPACE ||
 	       action == KEY_CLEAR;
@@ -184,11 +216,8 @@ static bool edits(enum key_action action) {
 
 // true while the key should repeat: a repeat never submits, so a held Enter
 // is one attempt, and an edit that changed nothing ends it
-static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
-	bool repeat) {
-	char text[KEY_TEXT_SIZE];
-	enum key_action action =
-		keyboard_translate(keyboard, key, text, sizeof text);
+static bool field_key(struct input *input, enum key_action action,
+	const char *text, bool repeat) {
 	struct secret *secret = input->secret;
 	bool changed = false;
 	switch (action) {
@@ -210,18 +239,40 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 		}
 		break;
 	case KEY_NONE:
+	case KEY_NEXT:
+	case KEY_PREVIOUS:
+	case KEY_UP:
+	case KEY_DOWN:
 		break;
 	}
-	explicit_bzero(text, sizeof text);
 	input->changed |= changed;
 	return changed && edits(action);
 }
 
+static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
+	bool repeat) {
+	char text[KEY_TEXT_SIZE];
+	enum key_action action =
+		keyboard_translate(keyboard, key, text, sizeof text);
+	bool repeats = false;
+	if (input->menu_open) {
+		repeats = menu_key(input, action, repeat);
+	} else if (!focus_key(input, action)) {
+		repeats = field_key(input, action, text, repeat);
+	}
+	explicit_bzero(text, sizeof text);
+	return repeats;
+}
+
 void input_press(struct input *input, struct keyboard *keyboard, uint32_t key) {
 	struct conversation *conversation = input->conversation;
+	bool escape = keyboard_is_escape(keyboard, key);
+	if (escape && input->menu_open) {
+		input_close_menu(input);
+		return;
+	}
 	// Escape goes back a step, and what was typed goes with it
-	if (keyboard_is_escape(keyboard, key) &&
-		conversation_escape(conversation)) {
+	if (escape && conversation_escape(conversation)) {
 		clear(input);
 		return;
 	}
@@ -229,7 +280,8 @@ void input_press(struct input *input, struct keyboard *keyboard, uint32_t key) {
 		return;
 	}
 	if (!input->compose_loaded) {
-		load_compose(input);
+		input->compose_loaded = true;
+		input->compose = compose_load(input->xkb);
 	}
 	// a modifier leaves the held key repeating
 	if (handle(input, keyboard, key, false)) {
@@ -273,6 +325,7 @@ void input_status(struct input *input, struct xkb_state *state) {
 }
 
 void input_submit(struct input *input) {
+	input_close_menu(input);
 	if (!conversation_checking(input->conversation)) {
 		submit(input);
 	}
@@ -282,5 +335,13 @@ void input_toggle_reveal(struct input *input) {
 	if (!conversation_checking(input->conversation)) {
 		input->revealed = !input->revealed;
 		input->changed = true;
+	}
+}
+
+void input_toggle_menu(struct input *input) {
+	if (input->menu_open) {
+		input_close_menu(input);
+	} else if (!conversation_checking(input->conversation)) {
+		open_menu(input);
 	}
 }

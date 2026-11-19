@@ -19,6 +19,7 @@
           meson,
           ninja,
           pkg-config,
+          scdoc,
           versionCheckHook,
         }:
         stdenv.mkDerivation {
@@ -27,12 +28,14 @@
             builtins.match ".*version: '([0-9.]+)'.*" (builtins.readFile ./meson.build)
           );
 
-          # only what the build needs
+          # only what the build needs, so the private test/ never enters it
           src = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
               ./meson.build
               ./src
+              ./doc
+              ./third_party
             ];
           };
 
@@ -41,6 +44,7 @@
             meson
             ninja
             pkg-config
+            scdoc
           ];
 
           nativeInstallCheckInputs = [ versionCheckHook ];

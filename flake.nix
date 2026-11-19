@@ -1,0 +1,106 @@
+{
+  description = "Sweetgreet greeter for greetd";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs, ... }:
+    let
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      package =
+        {
+          lib,
+          stdenv,
+          meson,
+          ninja,
+          pkg-config,
+          versionCheckHook,
+        }:
+        stdenv.mkDerivation {
+          pname = "sweetgreet";
+          version = builtins.head (
+            builtins.match ".*version: '([0-9.]+)'.*" (builtins.readFile ./meson.build)
+          );
+
+          # only what the build needs
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./meson.build
+              ./src
+            ];
+          };
+
+          strictDeps = true;
+          nativeBuildInputs = [
+            meson
+            ninja
+            pkg-config
+          ];
+
+          nativeInstallCheckInputs = [ versionCheckHook ];
+          doInstallCheck = true;
+
+          meta = {
+            description = "Greeter for greetd";
+            homepage = "https://github.com/sweetwm/sweetgreet";
+            license = lib.licenses.gpl3Plus;
+            mainProgram = "sweetgreet";
+            platforms = lib.platforms.linux;
+          };
+        };
+    in
+    {
+      packages = forAllSystems (pkgs: {
+        sweetgreet = pkgs.callPackage package { };
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.sweetgreet;
+      });
+
+      overlays.default = final: _prev: {
+        sweetgreet = final.callPackage package { };
+      };
+
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            meson
+            ninja
+            pkg-config
+            cairo
+            pango
+            wayland
+            wayland-protocols
+            wayland-scanner
+            libxkbcommon
+            libjpeg
+            scdoc
+            # fakegreet and the greetd man pages, and a compositor to run in
+            greetd
+            cage
+            # Newest LLVM, to match the rolling Arch CI image. clang-tools
+            # comes first so its wrapped clang-tidy finds the libc headers
+            llvmPackages_latest.clang-tools
+            llvmPackages_latest.clang
+            valgrind
+            shellcheck
+            actionlint
+          ];
+
+          # The debug gates use -Werror, and fortify warns without optimization
+          hardeningDisable = [ "fortify" ];
+
+          # clang's setup hook claims CC; GCC stays the default, CC=clang opts in
+          shellHook = ''
+            export CC=gcc
+          '';
+        };
+      });
+
+      formatter = forAllSystems (pkgs: pkgs.nixfmt);
+    };
+}

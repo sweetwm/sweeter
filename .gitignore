@@ -1,0 +1,27 @@
+# Meson and Ninja build output
+/build/
+/build-*/
+compile_commands.json
+.cache/
+
+# tests and fuzz harnesses
+/test
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs and crash artifacts
+*.log
+core
+core.*
+crash-*
+leak-*
+oom-*
+timeout-*
+
+# Nix
+.direnv/
+result

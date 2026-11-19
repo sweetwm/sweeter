@@ -1,9 +1,10 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/prctl.h>
+#include <time.h>
 #include <unistd.h>
 
+#include "app/app.h"
 #include "config/args.h"
 #include "config/config.h"
 #include "log.h"
@@ -19,13 +20,13 @@ static bool stdio_open(void) {
 }
 
 int main(int argc, char **argv) {
+	struct timespec start = {0};
+	clock_gettime(CLOCK_MONOTONIC, &start);
 	if (!stdio_open()) {
 		return EXIT_FAILURE;
 	}
 	bool log_level_ok = log_init();
-	// the secret must not be readable through ptrace or a core dump
-	if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
-		log_error("cannot turn off core dumps: %m");
+	if (!app_protect()) {
 		return EXIT_FAILURE;
 	}
 	struct args args;
@@ -56,6 +57,7 @@ int main(int argc, char **argv) {
 			return EXIT_FAILURE;
 		}
 		log_info("--check found no problems");
+		return EXIT_SUCCESS;
 	}
-	return EXIT_SUCCESS;
+	return app_run(&config, &start);
 }

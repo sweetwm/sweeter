@@ -27,6 +27,16 @@ add_project_arguments(
 
 fs = import('fs')
 
+wayland_client = dependency('wayland-client')
+# xdg_toplevel.configure_bounds arrived in 1.21
+wayland_protocols = dependency('wayland-protocols', version: '>= 1.21')
+wayland_scanner = find_program(
+	dependency('wayland-scanner', native: true).get_variable('wayland_scanner'),
+	native: true,
+)
+
+subdir('protocol')
+
 # vendored TOML parser: our sanitizers and fuzzer instrument it, but it is not
 # written to our warning flags
 tomlc17_dep = declare_dependency(
@@ -46,14 +56,23 @@ sweetgreet_inc = include_directories('src')
 sweetgreet = executable(
 	'sweetgreet',
 	'src/main.c',
+	'src/app/run.c',
+	'src/app/signals.c',
 	'src/config/args.c',
 	'src/config/load.c',
 	'src/config/parse.c',
 	'src/config/schema.c',
 	'src/fs/file.c',
 	'src/log.c',
+	'src/wayland/buffer.c',
+	'src/wayland/display.c',
+	'src/wayland/window.c',
 	include_directories: sweetgreet_inc,
-	dependencies: tomlc17_dep,
+	dependencies: [
+		tomlc17_dep,
+		wayland_client,
+		sweetgreet_protocols_dep,
+	],
 	install: true,
 )
 

@@ -18,7 +18,8 @@ concurrency:
 
 env:
   PACMAN_DEPS: >-
-    base-devel git meson ninja pkgconf clang valgrind scdoc
+    base-devel git meson ninja pkgconf clang valgrind
+    wayland wayland-protocols scdoc
   PACMAN_LINT_DEPS: >-
     git actionlint shellcheck
 

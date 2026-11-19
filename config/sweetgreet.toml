@@ -8,6 +8,16 @@
 # The background colour, as "#rrggbb"
 color = "#23262e"
 
+[clock]
+enabled = true
+# strftime(3) format of the time
+format = "%H:%M"
+
+[date]
+enabled = true
+# strftime(3) format of the line under the time
+format = "%A, %B %-d"
+
 [accounts]
 # The login asked for at start; empty means the login name is typed first
 default = ""
@@ -16,3 +26,13 @@ default = ""
 # The session to start after the login, as a desktop entry Exec line,
 # for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
 command = ""
+
+[theme]
+# Pango font descriptions: families, then optional style words
+font = "Inter, sans-serif"
+clock_font = "Inter, sans-serif Light"
+# Colours as "#rrggbb" or "#rrggbbaa"
+text = "#e6e8ee"
+muted = "#9aa1b0"
+panel = "#282c369e"
+border = "#ffffff14"

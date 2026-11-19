@@ -25,6 +25,8 @@
           wayland,
           wayland-protocols,
           libxkbcommon,
+          cairo,
+          pango,
         }:
         stdenv.mkDerivation {
           pname = "sweetgreet";
@@ -57,6 +59,8 @@
             wayland
             wayland-protocols
             libxkbcommon
+            cairo
+            pango
           ];
 
           nativeInstallCheckInputs = [ versionCheckHook ];

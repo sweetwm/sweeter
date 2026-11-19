@@ -8,15 +8,26 @@ sweetgreet - graphical greeter for greetd
 
 *sweetgreet* [_options_]
 
-*sweetgreet* *--check* [_options_]
+*sweetgreet* *--preview* _FILE_
+	Draw the screen to a PNG at _FILE_ through the same layout and drawing
+	code, without a compositor or greetd, then exit.
+
+*--size* _W_x_H_
+	The output size in pixels for *--preview*. Default _1920x1080_.
+
+*--scale* _S_
+	The output scale for *--preview*, such as _1.5_. Default _1_.
+
+*--check* [_options_]
 
 # DESCRIPTION
 
 *sweetgreet* is a login screen for *greetd*(1). greetd runs it inside a
 Wayland compositor, for example _cage -s -- sweetgreet_.
 
-This version opens a fullscreen window in *background.color* and draws no
-login screen yet; the login is typed blind. When *accounts.default* is empty,
+This version opens a fullscreen window in *background.color* and shows the
+clock, the date and an empty card where the login will go; the login itself
+is still typed blind. When *accounts.default* is empty,
 the first line typed and Enter is the login name. Then each prompt greetd
 sends takes the next line and Enter. Escape at a prompt cancels it and starts
 over, and goes back to the login name when it was typed. After greetd accepts
@@ -66,7 +77,7 @@ logged and ignored; it never stops the greeter from starting.
 
 # EXIT STATUS
 
-0 after greetd accepted the session, after *SIGTERM* or *SIGINT*, or when
+0 after greetd accepted the session, after writing a *--preview*, after *SIGTERM* or *SIGINT*, or when
 *--check* found no problems. A missing or lost greetd connection never ends
 the greeter: it stays up and logs the error, since greetd itself fails when
 its greeter exits without a session. Non-zero

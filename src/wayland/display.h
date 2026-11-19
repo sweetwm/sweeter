@@ -10,9 +10,12 @@ struct display {
 	struct wl_display *wl;
 	struct wl_registry *registry;
 	struct wl_compositor *compositor;
+	struct wl_subcompositor *subcompositor;
 	struct wl_shm *shm;
 	struct xdg_wm_base *wm_base;
 	struct wp_viewporter *viewporter;
+	// optional; integer scales without it
+	struct wp_fractional_scale_manager_v1 *fractional_scale;
 	struct wl_list seats;
 	// every seat's keyboard types into it
 	struct input *input;

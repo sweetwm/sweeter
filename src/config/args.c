@@ -1,8 +1,11 @@
 #include "config/args.h"
 
+#include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "log.h"
+#include "wayland/scale.h"
 
 const char args_usage[] =
 	"Sweetgreet - a greeter for greetd\n"
@@ -18,6 +21,10 @@ const char args_usage[] =
 	"  --color HEX       Same as --set background.color=HEX\n"
 	"  --user LOGIN      Same as --set accounts.default=LOGIN\n"
 	"  --check           Report problems with the config, then exit\n"
+	"  --preview FILE    Draw the screen to a PNG instead of running\n"
+	"  --size WxH        Output size in pixels for --preview "
+	"(default 1920x1080)\n"
+	"  --scale S         Output scale for --preview (default 1)\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
@@ -60,6 +67,55 @@ static void add(struct args *args, const char *flag, const char *key,
 	};
 }
 
+static bool parse_side(
+	const char *text, char end, const char **rest, int32_t *out) {
+	if (*text < '0' || *text > '9') {
+		return false;
+	}
+	char *stop = NULL;
+	errno = 0;
+	long value = strtol(text, &stop, 10);
+	if (errno != 0 || *stop != end || value < 1 ||
+		value > ARGS_PREVIEW_SIZE_MAX) {
+		return false;
+	}
+	*out = (int32_t)value;
+	*rest = stop + 1;
+	return true;
+}
+
+static void parse_size(struct args *args, const char *flag, const char *text) {
+	int32_t width = 0;
+	int32_t height = 0;
+	const char *rest = text;
+	if (!parse_side(rest, 'x', &rest, &width) ||
+		!parse_side(rest, '\0', &rest, &height)) {
+		log_error("%s: expected WxH, each 1 to %d; ignoring it", flag,
+			ARGS_PREVIEW_SIZE_MAX);
+		args->ok = false;
+		return;
+	}
+	args->preview.width = width;
+	args->preview.height = height;
+}
+
+static void parse_scale(struct args *args, const char *flag, const char *text) {
+	char *stop = NULL;
+	errno = 0;
+	double value = strtod(text, &stop);
+	double scaled = value * (double)SCALE_DENOMINATOR;
+	// a scale that rounds to 0/120 is no scale at all
+	if (errno != 0 || stop == text || *stop != '\0' ||
+		!(scaled >= 0.5 && scaled <= (double)SCALE_MAX)) {
+		log_error("%s: expected a number above 0 and at most %d; "
+			  "ignoring it",
+			flag, SCALE_MAX / SCALE_DENOMINATOR);
+		args->ok = false;
+		return;
+	}
+	args->preview.scale = (uint32_t)(scaled + 0.5);
+}
+
 static void set(struct args *args, const char *flag, const char *value) {
 	const char *equals = strchr(value, '=');
 	if (!equals || equals == value) {
@@ -75,6 +131,12 @@ static void parse_valued(
 	struct args *args, const char *flag, const char *value) {
 	if (strcmp(flag, "--config") == 0) {
 		args->config_path = value;
+	} else if (strcmp(flag, "--preview") == 0) {
+		args->preview.path = value;
+	} else if (strcmp(flag, "--size") == 0) {
+		parse_size(args, flag, value);
+	} else if (strcmp(flag, "--scale") == 0) {
+		parse_scale(args, flag, value);
 	} else if (strcmp(flag, "--set") == 0) {
 		set(args, flag, value);
 	} else {
@@ -84,12 +146,24 @@ static void parse_valued(
 }
 
 static bool takes_value(const char *flag) {
-	return strcmp(flag, "--config") == 0 || strcmp(flag, "--set") == 0 ||
-	       find_alias(flag);
+	static const char *const flags[] = {
+		"--config", "--set", "--preview", "--size", "--scale"};
+	for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) {
+		if (strcmp(flag, flags[i]) == 0) {
+			return true;
+		}
+	}
+	return find_alias(flag) != NULL;
 }
 
 void args_parse(struct args *args, int argc, char **argv) {
-	*args = (struct args){.action = ARGS_RUN, .ok = true};
+	*args = (struct args){
+		.action = ARGS_RUN,
+		.ok = true,
+		.preview = {.width = 1920,
+			.height = 1080,
+			.scale = SCALE_DENOMINATOR},
+	};
 	bool check = false;
 	for (int i = 1; i < argc; i++) {
 		const char *arg = argv[i];
@@ -118,5 +192,7 @@ void args_parse(struct args *args, int argc, char **argv) {
 	}
 	if (check) {
 		args->action = ARGS_CHECK;
+	} else if (args->preview.path) {
+		args->action = ARGS_PREVIEW;
 	}
 }

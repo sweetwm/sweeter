@@ -8,16 +8,38 @@
 #include "sessions/exec.h"
 #include "utf8.h"
 
+// the mockup's palette; panel and border carry its alpha
 static const struct config defaults = {
 	.background = {.color = {0x23, 0x26, 0x2e, 0xff}},
+	.clock = {.enabled = true, .format = "%H:%M"},
+	.date = {.enabled = true, .format = "%A, %B %-d"},
+	.theme =
+		{
+			.font = "Inter, sans-serif",
+			.clock_font = "Inter, sans-serif Light",
+			.text = {0xe6, 0xe8, 0xee, 0xff},
+			.muted = {0x9a, 0xa1, 0xb0, 0xff},
+			.panel = {0x28, 0x2c, 0x36, 0x9e},
+			.border = {0xff, 0xff, 0xff, 0x14},
+		},
 };
 
 #define KEY(path, type, field) {path, type, offsetof(struct config, field)}
 
 static const struct config_key keys[] = {
 	KEY("background.color", CONFIG_COLOR, background.color),
+	KEY("clock.enabled", CONFIG_BOOL, clock.enabled),
+	KEY("clock.format", CONFIG_STRING, clock.format),
+	KEY("date.enabled", CONFIG_BOOL, date.enabled),
+	KEY("date.format", CONFIG_STRING, date.format),
 	KEY("accounts.default", CONFIG_STRING, accounts.default_user),
 	KEY("session.command", CONFIG_COMMAND, session.command),
+	KEY("theme.font", CONFIG_STRING, theme.font),
+	KEY("theme.clock_font", CONFIG_STRING, theme.clock_font),
+	KEY("theme.text", CONFIG_COLOR, theme.text),
+	KEY("theme.muted", CONFIG_COLOR, theme.muted),
+	KEY("theme.panel", CONFIG_COLOR, theme.panel),
+	KEY("theme.border", CONFIG_COLOR, theme.border),
 };
 
 #undef KEY
@@ -80,7 +102,19 @@ static bool parse_color(const char *text, size_t length, struct color *out) {
 	return true;
 }
 
-// the text is logged and sent to greetd, so no controls
+static bool parse_bool(const char *text, size_t length, bool *out) {
+	if (length == 4 && memcmp(text, "true", 4) == 0) {
+		*out = true;
+		return true;
+	}
+	if (length == 5 && memcmp(text, "false", 5) == 0) {
+		*out = false;
+		return true;
+	}
+	return false;
+}
+
+// the text is logged, drawn and sent to greetd, so no controls
 static bool parse_text(
 	const char *text, size_t length, char *out, size_t size) {
 	if (length >= size || !utf8_is_plain(text, length)) {
@@ -103,6 +137,8 @@ static_assert(CONFIG_COMMAND_SIZE == 1024, "update the command message");
 
 static const char *expected(enum config_type type) {
 	switch (type) {
+	case CONFIG_BOOL:
+		return "true or false";
 	case CONFIG_COLOR:
 		return "\"#rrggbb\" or \"#rrggbbaa\"";
 	case CONFIG_STRING:
@@ -125,6 +161,8 @@ bool config_key_fail(
 static bool parse(const struct config_key *key, const char *value,
 	size_t length, void *field) {
 	switch (key->type) {
+	case CONFIG_BOOL:
+		return parse_bool(value, length, field);
 	case CONFIG_COLOR:
 		return parse_color(value, length, field);
 	case CONFIG_STRING:
@@ -156,6 +194,10 @@ bool config_set(struct config *config, const char *key, size_t key_length,
 
 static void log_key(const struct config_key *key, const void *field) {
 	switch (key->type) {
+	case CONFIG_BOOL:
+		log_debug("config %s=%s", key->path,
+			*(const bool *)field ? "true" : "false");
+		break;
 	case CONFIG_COLOR: {
 		const struct color *c = field;
 		log_debug("config %s=#%02x%02x%02x%02x", key->path, c->red,

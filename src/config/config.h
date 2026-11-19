@@ -26,6 +26,11 @@ struct config {
 		struct color color;
 	} background;
 	struct {
+		bool enabled;
+		// strftime
+		char format[CONFIG_STRING_SIZE];
+	} clock, date;
+	struct {
 		// the login preselected; empty asks for it
 		char default_user[CONFIG_STRING_SIZE];
 	} accounts;
@@ -33,6 +38,15 @@ struct config {
 		// an Exec line, split by sessions/exec
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
+	struct {
+		// Pango font descriptions, such as "Inter, sans-serif Light"
+		char font[CONFIG_STRING_SIZE];
+		char clock_font[CONFIG_STRING_SIZE];
+		struct color text;
+		struct color muted;
+		struct color panel;
+		struct color border;
+	} theme;
 };
 
 // one --set or alias, with key and value pointing into argv

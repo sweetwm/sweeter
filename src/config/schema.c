@@ -1,9 +1,12 @@
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "config/config.h"
 #include "config/internal.h"
 #include "log.h"
+#include "sessions/exec.h"
+#include "utf8.h"
 
 static const struct config defaults = {
 	.background = {.color = {0x23, 0x26, 0x2e, 0xff}},
@@ -13,6 +16,8 @@ static const struct config defaults = {
 
 static const struct config_key keys[] = {
 	KEY("background.color", CONFIG_COLOR, background.color),
+	KEY("accounts.default", CONFIG_STRING, accounts.default_user),
+	KEY("session.command", CONFIG_COMMAND, session.command),
 };
 
 #undef KEY
@@ -75,14 +80,45 @@ static bool parse_color(const char *text, size_t length, struct color *out) {
 	return true;
 }
 
+// the text is logged and sent to greetd, so no controls
+static bool parse_text(
+	const char *text, size_t length, char *out, size_t size) {
+	if (length >= size || !utf8_is_plain(text, length)) {
+		return false;
+	}
+	memcpy(out, text, length);
+	// zeroed past the end, so two equal configs compare equal byte for byte
+	memset(out + length, 0, size - length);
+	return true;
+}
+
+static bool parse_command(const char *text, size_t length, char *out) {
+	struct command command;
+	return exec_split(text, length, &command) &&
+	       parse_text(text, length, out, CONFIG_COMMAND_SIZE);
+}
+
+static_assert(CONFIG_STRING_SIZE == 128, "update the string message");
+static_assert(CONFIG_COMMAND_SIZE == 1024, "update the command message");
+
+static const char *expected(enum config_type type) {
+	switch (type) {
+	case CONFIG_COLOR:
+		return "\"#rrggbb\" or \"#rrggbbaa\"";
+	case CONFIG_STRING:
+		return "a string of at most 127 bytes of UTF-8 without control "
+		       "characters";
+	case CONFIG_COMMAND:
+		return "a command line of at most 1023 bytes of UTF-8 without "
+		       "control characters, quoted as a desktop entry's Exec";
+	}
+	return "a valid value";
+}
+
 bool config_key_fail(
 	const struct config_key *key, char *error, size_t error_size) {
-	switch (key->type) {
-	case CONFIG_COLOR:
-		snprintf(error, error_size,
-			"%s: expected \"#rrggbb\" or \"#rrggbbaa\"", key->path);
-		break;
-	}
+	snprintf(error, error_size, "%s: expected %s", key->path,
+		expected(key->type));
 	return false;
 }
 
@@ -91,6 +127,10 @@ static bool parse(const struct config_key *key, const char *value,
 	switch (key->type) {
 	case CONFIG_COLOR:
 		return parse_color(value, length, field);
+	case CONFIG_STRING:
+		return parse_text(value, length, field, CONFIG_STRING_SIZE);
+	case CONFIG_COMMAND:
+		return parse_command(value, length, field);
 	}
 	return false;
 }
@@ -122,6 +162,10 @@ static void log_key(const struct config_key *key, const void *field) {
 			c->green, c->blue, c->alpha);
 		break;
 	}
+	case CONFIG_STRING:
+	case CONFIG_COMMAND:
+		log_debug("config %s=\"%s\"", key->path, (const char *)field);
+		break;
 	}
 }
 

@@ -7,3 +7,12 @@
 [background]
 # The background colour, as "#rrggbb"
 color = "#23262e"
+
+[accounts]
+# The login asked for at start; empty means the login name is typed first
+default = ""
+
+[session]
+# The session to start after the login, as a desktop entry Exec line,
+# for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
+command = ""

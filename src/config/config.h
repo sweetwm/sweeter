@@ -10,6 +10,8 @@
 enum {
 	CONFIG_MAX_BYTES = 64 * 1024,
 	CONFIG_ERROR_SIZE = 256,
+	CONFIG_STRING_SIZE = 128,
+	CONFIG_COMMAND_SIZE = 1024,
 };
 
 struct color {
@@ -23,6 +25,14 @@ struct config {
 	struct {
 		struct color color;
 	} background;
+	struct {
+		// the login preselected; empty asks for it
+		char default_user[CONFIG_STRING_SIZE];
+	} accounts;
+	struct {
+		// an Exec line, split by sessions/exec
+		char command[CONFIG_COMMAND_SIZE];
+	} session;
 };
 
 // one --set or alias, with key and value pointing into argv

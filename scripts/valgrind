@@ -1,0 +1,21 @@
+#!/usr/bin/env sh
+set -eu
+
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+
+if ! command -v valgrind >/dev/null 2>&1; then
+	printf 'valgrind not found; install it and rerun this script.\n' >&2
+	exit 127
+fi
+
+meson setup --reconfigure build-valgrind --werror -Dbuildtype=debug
+
+ninja -C build-valgrind
+
+valgrind \
+	--leak-check=full \
+	--show-leak-kinds=definite,possible \
+	--num-callers=40 \
+	--track-origins=yes \
+	--error-exitcode=125 \
+	./build-valgrind/sweetgreet

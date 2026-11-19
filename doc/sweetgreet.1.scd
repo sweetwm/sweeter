@@ -18,6 +18,12 @@ sweetgreet - graphical greeter for greetd
 *--scale* _S_
 	The output scale for *--preview*, such as _1.5_. Default _1_.
 
+*--preview-state* _STATE_
+	What the card shows in *--preview*: _idle_, _typing_, _revealed_,
+	_visible_ (a visible prompt answered), _checking_, _failed_, _caps_
+	(Caps Lock on), _info_ or _error_ (a text from greetd), or _offline_
+	(no greetd). Default _idle_.
+
 *--check* [_options_]
 
 # DESCRIPTION
@@ -25,13 +31,23 @@ sweetgreet - graphical greeter for greetd
 *sweetgreet* is a login screen for *greetd*(1). greetd runs it inside a
 Wayland compositor, for example _cage -s -- sweetgreet_.
 
-This version opens a fullscreen window in *background.color* and shows the
-clock, the date and an empty card where the login will go; the login itself
-is still typed blind. When *accounts.default* is empty,
-the first line typed and Enter is the login name. Then each prompt greetd
-sends takes the next line and Enter. Escape at a prompt cancels it and starts
-over, and goes back to the login name when it was typed. After greetd accepts
-the session, *sweetgreet* exits and greetd starts *session.command*.
+It shows the clock and the date over *background.color*, and a card with the
+user's picture, full name and login name, the field, and one status line.
+When *accounts.default* is empty, the field first asks for the login name.
+Then each prompt greetd sends shows in the field and takes the next answer
+and Enter, or a click on the arrow button. A hidden answer shows as dots; the
+eye shows it as typed. Escape at a prompt cancels it and starts over, and
+goes back to the login name when it was typed. After greetd accepts the
+session, *sweetgreet* exits and greetd starts *session.command*.
+
+The status line shows greetd's latest text, else that Caps Lock is on, else
+that the configuration file was ignored, else why greetd cannot be reached.
+After a refused answer the field is outlined for a moment, and an empty Enter
+does nothing until then.
+
+The picture is _/var/lib/AccountsService/icons/LOGIN_, else
+*accounts.avatar_dir*/_LOGIN_, as a PNG. Without one the card shows the full
+name's first letter.
 
 # OPTIONS
 
@@ -56,9 +72,10 @@ logged and ignored; it never stops the greeter from starting.
 	Same as *--set accounts.default=*_LOGIN_.
 
 *--check*
-	Report problems with the configuration, the flags and *GREETD_SOCK*,
-	then exit. Exits 1 if the configuration file or a flag was refused, or
-	if *GREETD_SOCK* is set but is not a socket. An unset *GREETD_SOCK* is
+	Report problems with the configuration, the flags, *GREETD_SOCK* and
+	*accounts.avatar_dir*, then exit. Exits 1 if the configuration file or
+	a flag was refused, if *GREETD_SOCK* is set but is not a socket, or if
+	*accounts.avatar_dir* is set but is not a directory. An unset *GREETD_SOCK* is
 	fine: greetd sets it only for the greeter.
 
 *-h*, *--help*

@@ -8,8 +8,13 @@
 
 #include "render/text.h"
 
+struct avatar;
 struct clock;
 struct config;
+struct conversation;
+struct field;
+struct input;
+struct user;
 
 // each part is its own subsurface, so a clock tick never redraws the card
 enum ui_part {
@@ -26,20 +31,49 @@ struct ui_rect {
 	int32_t height;
 };
 
+// what the pointer can press on the card
+enum ui_hit {
+	UI_HIT_NONE,
+	UI_HIT_EYE,
+	UI_HIT_SUBMIT,
+};
+
 // what the UI shows, shared by every scale it is drawn at
 struct ui_content {
 	const struct config *config;
 	struct clock *clock;
+	const struct input *input;
+	const struct conversation *conversation;
+	const struct field *field;
+	const struct user *user;
+	const struct avatar *avatar;
+	// a refused config file, empty for none
+	const char *notice;
 };
 
-// shaped text at one scale
+// enough to fill the field; more shows as an ellipsis
+enum { UI_DOTS_MAX = 64 };
+
+// shaped text and rasters at one scale
 struct ui {
 	const struct ui_content *content;
 	uint32_t scale;
 	PangoLayout *time;
 	PangoLayout *date;
+	PangoLayout *name;
+	PangoLayout *login;
+	PangoLayout *initials;
+	// a placeholder, a prompt, or text shown as typed
+	PangoLayout *entry;
+	// the dots of a hidden answer, larger and spaced apart
+	PangoLayout *mask;
+	PangoLayout *status;
 	// the time's digits at this scale, measured on first draw
 	struct text_digits digits;
+	cairo_surface_t *avatar;
+	unsigned avatar_generation;
+	// a dot per code point, three bytes each
+	char dots[UI_DOTS_MAX * 3 + 1];
 };
 
 // starts the clock when a line of it shows; logs failures
@@ -60,6 +94,10 @@ void ui_set_scale(struct ui *ui, uint32_t scale);
 // ui_place put the part
 bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
+
+// x and y are logical pixels on the card part that ui_place put at rect
+enum ui_hit ui_hit(const struct ui_content *content, const struct ui_rect *rect,
+	double x, double y);
 
 void ui_destroy(struct ui *ui);
 

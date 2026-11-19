@@ -96,3 +96,28 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 	};
 	return true;
 }
+
+// the mockup's row: lock, text, eye, submit button
+struct ui_field ui_field_place(int32_t width, bool eye) {
+	const struct ui_theme *t = &ui_theme;
+	int32_t inner = width - 2 * t->card_padding;
+	int32_t box_width = inner > t->submit_size ? inner : width;
+	struct ui_field f = {
+		.box = {.x = (width - box_width) / 2,
+			.y = t->field_top,
+			.width = box_width,
+			.height = t->field_height},
+		.centre_y = t->field_top + t->field_height / 2.0,
+	};
+	double right = f.box.x + f.box.width - t->field_pad_right;
+	f.submit_x = right - t->submit_size / 2.0;
+	f.text_right = right - t->submit_size - t->field_gap;
+	if (eye) {
+		double eye_right = f.text_right - t->eye_margin;
+		f.eye_x = eye_right - t->icon_size / 2.0;
+		f.text_right = eye_right - t->icon_size - t->field_gap;
+	}
+	f.text_left = f.box.x + t->field_pad_left + t->icon_size +
+		      t->field_gap + t->text_inset;
+	return f;
+}

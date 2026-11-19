@@ -5,6 +5,7 @@
 #include <string.h>
 #include <wayland-client.h>
 
+#include "cursor-shape-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "log.h"
 #include "viewporter-client-protocol.h"
@@ -21,6 +22,7 @@ enum {
 	WM_BASE_VERSION = 4,
 	VIEWPORTER_VERSION = 1,
 	FRACTIONAL_SCALE_VERSION = 1,
+	CURSOR_SHAPE_VERSION = 1,
 	// 7 maps the keymap MAP_PRIVATE
 	SEAT_VERSION = 7,
 };
@@ -45,7 +47,7 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 static void add_seat(struct display *display, uint32_t name, uint32_t version) {
 	struct wl_seat *wl = bind(display->registry, name, &wl_seat_interface,
 		version, SEAT_VERSION);
-	struct seat *seat = wl ? seat_create(display->input, wl, name) : NULL;
+	struct seat *seat = wl ? seat_create(display, wl, name) : NULL;
 	if (!seat) {
 		log_error("failed to bind a seat");
 		return;
@@ -89,6 +91,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 		display->fractional_scale = bind(registry, name,
 			&wp_fractional_scale_manager_v1_interface, version,
 			FRACTIONAL_SCALE_VERSION);
+	} else if (!display->cursor_shape &&
+		   is(interface, &wp_cursor_shape_manager_v1_interface)) {
+		display->cursor_shape = bind(registry, name,
+			&wp_cursor_shape_manager_v1_interface, version,
+			CURSOR_SHAPE_VERSION);
 	} else if (is(interface, &wl_seat_interface)) {
 		add_seat(display, name, version);
 	}
@@ -164,6 +171,11 @@ bool display_connect(struct display *display, struct input *input) {
 			 "scales",
 			wp_fractional_scale_manager_v1_interface.name);
 	}
+	if (!display->cursor_shape) {
+		log_info("the compositor does not offer %s; the cursor keeps "
+			 "its shape",
+			wp_cursor_shape_manager_v1_interface.name);
+	}
 	return true;
 }
 
@@ -191,6 +203,9 @@ void display_disconnect(struct display *display) {
 	wl_list_for_each_safe(seat, next, &display->seats, link) {
 		wl_list_remove(&seat->link);
 		seat_destroy(seat);
+	}
+	if (display->cursor_shape) {
+		wp_cursor_shape_manager_v1_destroy(display->cursor_shape);
 	}
 	if (display->fractional_scale) {
 		wp_fractional_scale_manager_v1_destroy(

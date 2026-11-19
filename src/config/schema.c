@@ -13,14 +13,21 @@ static const struct config defaults = {
 	.background = {.color = {0x23, 0x26, 0x2e, 0xff}},
 	.clock = {.enabled = true, .format = "%H:%M"},
 	.date = {.enabled = true, .format = "%A, %B %-d"},
+	.input = {.reveal_toggle = true},
 	.theme =
 		{
 			.font = "Inter, sans-serif",
 			.clock_font = "Inter, sans-serif Light",
 			.text = {0xe6, 0xe8, 0xee, 0xff},
 			.muted = {0x9a, 0xa1, 0xb0, 0xff},
+			.dim = {0x6c, 0x73, 0x85, 0xff},
 			.panel = {0x28, 0x2c, 0x36, 0x9e},
 			.border = {0xff, 0xff, 0xff, 0x14},
+			.field = {0x1f, 0x22, 0x29, 0xff},
+			.accent = {0x7a, 0xa2, 0xf7, 0xff},
+			.accent2 = {0x9d, 0x8c, 0xf5, 0xff},
+			.warning = {0xe0, 0xaf, 0x68, 0xff},
+			.error = {0xf7, 0x76, 0x8e, 0xff},
 		},
 };
 
@@ -33,13 +40,21 @@ static const struct config_key keys[] = {
 	KEY("date.enabled", CONFIG_BOOL, date.enabled),
 	KEY("date.format", CONFIG_STRING, date.format),
 	KEY("accounts.default", CONFIG_STRING, accounts.default_user),
+	KEY("accounts.avatar_dir", CONFIG_PATH, accounts.avatar_dir),
 	KEY("session.command", CONFIG_COMMAND, session.command),
+	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("theme.font", CONFIG_STRING, theme.font),
 	KEY("theme.clock_font", CONFIG_STRING, theme.clock_font),
 	KEY("theme.text", CONFIG_COLOR, theme.text),
 	KEY("theme.muted", CONFIG_COLOR, theme.muted),
+	KEY("theme.dim", CONFIG_COLOR, theme.dim),
 	KEY("theme.panel", CONFIG_COLOR, theme.panel),
 	KEY("theme.border", CONFIG_COLOR, theme.border),
+	KEY("theme.field", CONFIG_COLOR, theme.field),
+	KEY("theme.accent", CONFIG_COLOR, theme.accent),
+	KEY("theme.accent2", CONFIG_COLOR, theme.accent2),
+	KEY("theme.warning", CONFIG_COLOR, theme.warning),
+	KEY("theme.error", CONFIG_COLOR, theme.error),
 };
 
 #undef KEY
@@ -132,7 +147,14 @@ static bool parse_command(const char *text, size_t length, char *out) {
 	       parse_text(text, length, out, CONFIG_COMMAND_SIZE);
 }
 
+// ~/ means nothing to the greeter user, who has no home
+static bool parse_path(const char *text, size_t length, char *out) {
+	return (length == 0 || text[0] == '/') &&
+	       parse_text(text, length, out, CONFIG_PATH_SIZE);
+}
+
 static_assert(CONFIG_STRING_SIZE == 128, "update the string message");
+static_assert(CONFIG_PATH_SIZE == 256, "update the path message");
 static_assert(CONFIG_COMMAND_SIZE == 1024, "update the command message");
 
 static const char *expected(enum config_type type) {
@@ -147,6 +169,10 @@ static const char *expected(enum config_type type) {
 	case CONFIG_COMMAND:
 		return "a command line of at most 1023 bytes of UTF-8 without "
 		       "control characters, quoted as a desktop entry's Exec";
+	case CONFIG_PATH:
+		return "an empty or absolute path of at most 255 bytes of "
+		       "UTF-8 "
+		       "without control characters";
 	}
 	return "a valid value";
 }
@@ -169,6 +195,8 @@ static bool parse(const struct config_key *key, const char *value,
 		return parse_text(value, length, field, CONFIG_STRING_SIZE);
 	case CONFIG_COMMAND:
 		return parse_command(value, length, field);
+	case CONFIG_PATH:
+		return parse_path(value, length, field);
 	}
 	return false;
 }
@@ -206,6 +234,7 @@ static void log_key(const struct config_key *key, const void *field) {
 	}
 	case CONFIG_STRING:
 	case CONFIG_COMMAND:
+	case CONFIG_PATH:
 		log_debug("config %s=\"%s\"", key->path, (const char *)field);
 		break;
 	}

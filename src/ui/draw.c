@@ -8,9 +8,9 @@
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
-static void set_source(cairo_t *cr, struct color color) {
+void ui_set_source(cairo_t *cr, struct color color, double alpha) {
 	cairo_set_source_rgba(cr, color.red / 255.0, color.green / 255.0,
-		color.blue / 255.0, color.alpha / 255.0);
+		color.blue / 255.0, color.alpha / 255.0 * alpha);
 }
 
 // the time is centred as if every digit were the widest, so it never shifts
@@ -24,20 +24,20 @@ static void draw_clock(struct ui *ui, cairo_t *cr, int32_t width) {
 			text_measure_digits(ui->time, &ui->digits);
 		}
 		text_set(ui->time, clock->time);
-		set_source(cr, config->theme.text);
+		ui_set_source(cr, config->theme.text, 1);
 		text_draw_digits_centred(cr, ui->time, &ui->digits, width,
 			ui_theme.time_line / 2.0 * s);
 		date_top = ui_theme.time_line + ui_theme.date_gap;
 	}
 	if (config->date.enabled) {
 		text_set(ui->date, clock->date);
-		set_source(cr, config->theme.muted);
+		ui_set_source(cr, config->theme.muted, 1);
 		text_draw_centred(cr, ui->date, width,
 			(date_top + ui_theme.date_line / 2.0) * s);
 	}
 }
 
-static void rounded(cairo_t *cr, double left, double top, double right,
+void ui_rounded(cairo_t *cr, double left, double top, double right,
 	double bottom, double radius) {
 	cairo_new_sub_path(cr);
 	cairo_arc(cr, right - radius, top + radius, radius, -M_PI / 2, 0);
@@ -56,14 +56,14 @@ static void draw_card(struct ui *ui, cairo_t *cr, int32_t width) {
 	double bottom = scale_physical(
 		scale, ui_theme.card_overhang + ui_theme.card_height);
 	double radius = ui_theme.card_radius * s;
-	rounded(cr, 0, top, width, bottom, radius);
-	set_source(cr, config->theme.panel);
+	ui_rounded(cr, 0, top, width, bottom, radius);
+	ui_set_source(cr, config->theme.panel, 1);
 	cairo_fill(cr);
 	// whole pixels, inset by half, so the line stays sharp
 	double line = fmax(1, round(ui_theme.card_border * s));
 	double in = line / 2;
-	rounded(cr, in, top + in, width - in, bottom - in, radius - in);
-	set_source(cr, config->theme.border);
+	ui_rounded(cr, in, top + in, width - in, bottom - in, radius - in);
+	ui_set_source(cr, config->theme.border, 1);
 	cairo_set_line_width(cr, line);
 	cairo_stroke(cr);
 }
@@ -75,6 +75,9 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 		draw_clock(ui, cr, width);
 	} else {
 		draw_card(ui, cr, width);
+		if (!ui_draw_card(ui, cr, rect)) {
+			return false;
+		}
 	}
 	cairo_status_t status = cairo_status(cr);
 	if (status != CAIRO_STATUS_SUCCESS) {

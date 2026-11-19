@@ -10,6 +10,9 @@
 
 struct secret;
 
+// a text shown on screen; longer ones are cut, and ellipsized when drawn
+enum { CONVERSATION_TEXT_SIZE = 512 };
+
 enum conversation_state {
 	// no session; the field asks for the login when no user is known
 	CONVERSATION_IDLE,
@@ -26,8 +29,14 @@ enum conversation_state {
 struct conversation {
 	struct greetd_socket socket;
 	enum conversation_state state;
-	// the prompt being answered, visible or secret
+	// the prompt being answered, visible or secret, and its text as one
+	// plain line without the trailing colon
 	enum greetd_reply_type prompt;
+	char prompt_text[CONVERSATION_TEXT_SIZE];
+	char note[CONVERSATION_TEXT_SIZE];
+	bool note_error;
+	// why nobody can log in, NULL while connected or not yet tried
+	const char *offline;
 	// empty while the field asks for it
 	char user[LOGIN_NAME_MAX];
 	size_t user_length;
@@ -37,8 +46,8 @@ struct conversation {
 	bool escaped;
 	// the cancel in flight starts over at the first prompt
 	bool again;
-	// the last answer was refused; input clears it on the next edit
-	bool failed;
+	// greetd refused an answer; the caller takes it to show the failure
+	bool refused;
 	// session.command, split when the session starts
 	const char *command;
 };
@@ -67,5 +76,9 @@ bool conversation_escape(struct conversation *conversation);
 
 // an answer is with greetd, so the field must not change
 bool conversation_checking(const struct conversation *conversation);
+
+// the field asks for something that is not secret: the login or a visible
+// prompt
+bool conversation_visible(const struct conversation *conversation);
 
 #endif

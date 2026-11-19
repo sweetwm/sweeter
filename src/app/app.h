@@ -16,10 +16,12 @@ bool app_protect(void);
 bool app_check(const struct config *config, bool config_ok);
 
 // draws the screen to a PNG through the same layout and drawing code,
-// without Wayland or greetd
-int app_preview(const struct config *config, const struct preview *preview);
+// without Wayland or greetd; notice is config_load's
+int app_preview(const struct config *config, const char *notice,
+	const struct preview *preview);
 
 // start is main's CLOCK_MONOTONIC time, for the timing log lines
-int app_run(const struct config *config, const struct timespec *start);
+int app_run(const struct config *config, const char *notice,
+	const struct timespec *start);
 
 #endif

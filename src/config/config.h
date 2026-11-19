@@ -12,6 +12,9 @@ enum {
 	CONFIG_ERROR_SIZE = 256,
 	CONFIG_STRING_SIZE = 128,
 	CONFIG_COMMAND_SIZE = 1024,
+	CONFIG_PATH_SIZE = 256,
+	// the status line's text about a refused file
+	CONFIG_NOTICE_SIZE = CONFIG_ERROR_SIZE + 32,
 };
 
 struct color {
@@ -33,19 +36,31 @@ struct config {
 	struct {
 		// the login preselected; empty asks for it
 		char default_user[CONFIG_STRING_SIZE];
+		// <dir>/<login> after AccountsService; empty for none
+		char avatar_dir[CONFIG_PATH_SIZE];
 	} accounts;
 	struct {
 		// an Exec line, split by sessions/exec
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
 	struct {
+		// the eye that shows a hidden answer; Pango keeps copies of it
+		bool reveal_toggle;
+	} input;
+	struct {
 		// Pango font descriptions, such as "Inter, sans-serif Light"
 		char font[CONFIG_STRING_SIZE];
 		char clock_font[CONFIG_STRING_SIZE];
 		struct color text;
 		struct color muted;
+		struct color dim;
 		struct color panel;
 		struct color border;
+		struct color field;
+		struct color accent;
+		struct color accent2;
+		struct color warning;
+		struct color error;
 	} theme;
 };
 
@@ -67,7 +82,10 @@ bool config_parse(const char *text, size_t length, struct config *config,
 bool config_set(struct config *config, const char *key, size_t key_length,
 	const char *value, char *error, size_t error_size);
 
-bool config_load(struct config *config, const char *path, bool no_config);
+// a refused file leaves the defaults and a one-line notice for the status
+// line, notice is empty otherwise
+bool config_load(struct config *config, const char *path, bool no_config,
+	char notice[static CONFIG_NOTICE_SIZE]);
 
 // applies each valid override and logs the rest, false if any was refused
 bool config_override(struct config *config,

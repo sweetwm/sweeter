@@ -1,6 +1,7 @@
 #include "greetd/conversation.h"
 
 #include <poll.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "input/secret.h"
@@ -23,10 +24,36 @@ static void log_text(enum log_level level, const char *what,
 	log_at(level, "%s \"%.*s\"", what, (int)length, line);
 }
 
+static size_t clean(const struct greetd_reply *reply, char *out) {
+	size_t length = utf8_line(
+		reply->text, reply->length, out, CONVERSATION_TEXT_SIZE - 1);
+	out[length] = '\0';
+	return length;
+}
+
+static void note(struct conversation *c, const struct greetd_reply *reply,
+	bool error, const char *fallback) {
+	if (clean(reply, c->note) == 0) {
+		snprintf(c->note, sizeof c->note, "%s", fallback);
+	}
+	c->note_error = error;
+}
+
+// a prompt reads as a placeholder, so "Password:" shows as "Password"
+static void keep_prompt(
+	struct conversation *c, const struct greetd_reply *reply) {
+	size_t length = clean(reply, c->prompt_text);
+	while (length > 0 && (c->prompt_text[length - 1] == ':' ||
+				     c->prompt_text[length - 1] == ' ')) {
+		c->prompt_text[--length] = '\0';
+	}
+}
+
 static void lost(struct conversation *c, const char *why) {
 	log_error("lost the connection to greetd: %s", why);
 	greetd_socket_close(&c->socket);
 	c->state = CONVERSATION_IDLE;
+	c->offline = "Lost the connection to greetd";
 }
 
 // the request is already in the socket's frame
@@ -60,12 +87,16 @@ static void start(struct conversation *c) {
 	if (!exec_split(c->command, strlen(c->command), &command) ||
 		command.count == 0) {
 		log_error("session.command is empty; no session to start");
+		snprintf(c->note, sizeof c->note, "No session to start");
+		c->note_error = true;
 		cancel(c, false);
 		return;
 	}
 	if (!greetd_request_start(c->socket.out, command.argv, command.count,
 		    session_env, 1)) {
 		log_error("session.command is too long to send to greetd");
+		snprintf(c->note, sizeof c->note, "No session to start");
+		c->note_error = true;
 		cancel(c, false);
 		return;
 	}
@@ -89,6 +120,7 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 				: "greetd asks (visible)",
 			reply);
 		c->prompt = reply->type;
+		keep_prompt(c, reply);
 		c->state = CONVERSATION_PROMPTING;
 		break;
 	// greetd wants these answered with no response
@@ -96,6 +128,7 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 	case GREETD_NOTE_ERROR:
 		log_text(reply->type == GREETD_NOTE_INFO ? LOG_INFO : LOG_WARN,
 			"greetd says", reply);
+		note(c, reply, reply->type == GREETD_NOTE_ERROR, "");
 		greetd_request_answer(c->socket.out, NULL, 0);
 		send_request(c, CONVERSATION_ANSWERING);
 		break;
@@ -105,7 +138,8 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 	case GREETD_ERROR:
 	case GREETD_AUTH_ERROR:
 		log_text(LOG_WARN, "greetd refused the login:", reply);
-		c->failed = reply->type == GREETD_AUTH_ERROR;
+		note(c, reply, true, "Login failed");
+		c->refused = reply->type == GREETD_AUTH_ERROR;
 		cancel(c, answered);
 		break;
 	}
@@ -117,6 +151,7 @@ static void cancelled(
 	if (reply->type != GREETD_SUCCESS) {
 		log_text(LOG_WARN,
 			"greetd could not cancel the session:", reply);
+		note(c, reply, true, "greetd could not cancel the login");
 		return;
 	}
 	log_info("cancelled the session");
@@ -138,6 +173,7 @@ static void handle(struct conversation *c, const struct greetd_reply *reply) {
 		} else {
 			log_text(LOG_ERROR,
 				"greetd could not start the session:", reply);
+			note(c, reply, true, "The session failed to start");
 			cancel(c, false);
 		}
 		break;
@@ -167,12 +203,15 @@ void conversation_init(struct conversation *conversation, const char *user,
 void conversation_connect(struct conversation *conversation, const char *path) {
 	if (!path || !path[0]) {
 		log_error("GREETD_SOCK is not set; nobody can log in");
+		conversation->offline = "GREETD_SOCK is not set";
 		return;
 	}
-	if (greetd_socket_open(&conversation->socket, path)) {
-		log_info("connected to greetd");
-		create(conversation);
+	if (!greetd_socket_open(&conversation->socket, path)) {
+		conversation->offline = "Not connected to greetd";
+		return;
 	}
+	log_info("connected to greetd");
+	create(conversation);
 }
 
 void conversation_finish(struct conversation *conversation) {
@@ -241,6 +280,7 @@ static bool take_user(struct conversation *c, const struct secret *text) {
 	c->user[text->length] = '\0';
 	c->user_length = text->length;
 	c->user_typed = true;
+	c->note[0] = '\0';
 	create(c);
 	return true;
 }
@@ -260,18 +300,18 @@ bool conversation_submit(
 		}
 		return take_user(c, text);
 	}
-	// an empty Enter while a failure shows would only feed pam_faillock
-	if (c->state != CONVERSATION_PROMPTING ||
-		(text->length == 0 && c->failed)) {
+	if (c->state != CONVERSATION_PROMPTING) {
 		return false;
 	}
 	greetd_request_answer(c->socket.out, text->bytes, text->length);
-	c->failed = false;
+	c->note[0] = '\0';
 	send_request(c, CONVERSATION_ANSWERING);
 	return true;
 }
 
+// Escape takes greetd's last text with it, and a typed login
 static void forget_typed_user(struct conversation *c) {
+	c->note[0] = '\0';
 	if (c->user_typed) {
 		explicit_bzero(c->user, sizeof c->user);
 		c->user_length = 0;
@@ -313,4 +353,11 @@ bool conversation_checking(const struct conversation *conversation) {
 	enum conversation_state state = conversation->state;
 	return state == CONVERSATION_ANSWERING ||
 	       state == CONVERSATION_STARTING || state == CONVERSATION_STARTED;
+}
+
+bool conversation_visible(const struct conversation *conversation) {
+	const struct conversation *c = conversation;
+	return (c->state == CONVERSATION_IDLE && c->user_length == 0) ||
+	       (c->state == CONVERSATION_PROMPTING &&
+		       c->prompt == GREETD_PROMPT_VISIBLE);
 }

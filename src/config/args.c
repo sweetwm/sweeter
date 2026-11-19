@@ -25,8 +25,16 @@ const char args_usage[] =
 	"  --size WxH        Output size in pixels for --preview "
 	"(default 1920x1080)\n"
 	"  --scale S         Output scale for --preview (default 1)\n"
+	"  --preview-state STATE\n"
+	"                    What the card shows in --preview: idle, typing,\n"
+	"                    revealed, visible, checking, failed, caps, info,\n"
+	"                    error or offline (default idle)\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
+
+const char *const preview_state_names[PREVIEW_STATES] = {"idle", "typing",
+	"revealed", "visible", "checking", "failed", "caps", "info", "error",
+	"offline"};
 
 struct alias {
 	const char *flag;
@@ -116,6 +124,19 @@ static void parse_scale(struct args *args, const char *flag, const char *text) {
 	args->preview.scale = (uint32_t)(scaled + 0.5);
 }
 
+static void parse_state(struct args *args, const char *flag, const char *text) {
+	for (int i = 0; i < PREVIEW_STATES; i++) {
+		if (strcmp(text, preview_state_names[i]) == 0) {
+			args->preview.state = (enum preview_state)i;
+			return;
+		}
+	}
+	log_error("%s: expected idle, typing, revealed, visible, checking, "
+		  "failed, caps, info, error or offline; ignoring it",
+		flag);
+	args->ok = false;
+}
+
 static void set(struct args *args, const char *flag, const char *value) {
 	const char *equals = strchr(value, '=');
 	if (!equals || equals == value) {
@@ -137,6 +158,8 @@ static void parse_valued(
 		parse_size(args, flag, value);
 	} else if (strcmp(flag, "--scale") == 0) {
 		parse_scale(args, flag, value);
+	} else if (strcmp(flag, "--preview-state") == 0) {
+		parse_state(args, flag, value);
 	} else if (strcmp(flag, "--set") == 0) {
 		set(args, flag, value);
 	} else {
@@ -146,8 +169,8 @@ static void parse_valued(
 }
 
 static bool takes_value(const char *flag) {
-	static const char *const flags[] = {
-		"--config", "--set", "--preview", "--size", "--scale"};
+	static const char *const flags[] = {"--config", "--set", "--preview",
+		"--size", "--scale", "--preview-state"};
 	for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) {
 		if (strcmp(flag, flags[i]) == 0) {
 			return true;

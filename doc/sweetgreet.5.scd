@@ -21,7 +21,8 @@ file.
 
 Booleans are _true_ or _false_. Colours are _"#rrggbb"_ or _"#rrggbbaa"_.
 Strings are at most 127 bytes of
-UTF-8 without control characters.
+UTF-8 without control characters. Paths are empty or absolute, at most 255
+bytes; _~_ means nothing, since the greeter user has no home.
 
 # BACKGROUND
 
@@ -53,6 +54,19 @@ line.
 	The login name asked for at start, so only its prompts remain. Empty
 	means the login name is typed first. Default _""_.
 
+*accounts.avatar_dir*
+	A directory of pictures named after each login, tried after
+	_/var/lib/AccountsService/icons/LOGIN_. Each is a PNG, cut to its centre
+	square. The greeter user must be able to read it. Without a picture the
+	card shows the full name's first letter. Default _""_.
+
+# INPUT
+
+*input.reveal_toggle*
+	Show the eye in the field that shows a hidden answer as typed. It
+	starts hidden for each answer. Shown text passes through the font
+	renderer, which keeps copies the greeter cannot wipe. Default _true_.
+
 # SESSION
 
 *session.command*
@@ -77,16 +91,36 @@ line.
 	_"Inter, sans-serif Light"_.
 
 *theme.text*
-	The colour of the time. Default _"#e6e8ee"_.
+	The colour of the time, the names and what is typed. Default
+	_"#e6e8ee"_.
 
 *theme.muted*
-	The colour of the date. Default _"#9aa1b0"_.
+	The colour of the date, the field's icons and greetd's info texts.
+	Default _"#9aa1b0"_.
+
+*theme.dim*
+	The colour of the login name and the field's placeholder. Default
+	_"#6c7385"_.
 
 *theme.panel*
 	The card's fill, usually see-through. Default _"#282c369e"_.
 
 *theme.border*
 	The card's edge. Default _"#ffffff14"_.
+
+*theme.field*
+	The field's fill, and the arrow on its button. Default _"#1f2229"_.
+
+*theme.accent*, *theme.accent2*
+	The two ends of the gradient on the picture's ring and the button; the
+	accent also draws the field's ring and caret. Defaults _"#7aa2f7"_ and
+	_"#9d8cf5"_.
+
+*theme.warning*
+	Caps Lock and an ignored configuration file. Default _"#e0af68"_.
+
+*theme.error*
+	A refused answer and greetd's errors. Default _"#f7768e"_.
 
 # EXAMPLE
 

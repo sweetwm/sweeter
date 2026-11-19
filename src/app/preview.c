@@ -1,8 +1,16 @@
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
+#include "accounts/avatar.h"
+#include "accounts/user.h"
 #include "app/app.h"
+#include "greetd/conversation.h"
+#include "input/input.h"
+#include "input/secret.h"
 #include "log.h"
 #include "ui/clock.h"
+#include "ui/field.h"
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
@@ -76,11 +84,96 @@ static int write_png(
 	return EXIT_SUCCESS;
 }
 
-int app_preview(const struct config *config, const struct preview *preview) {
+// sample texts as greetd and pam_fprintd word them
+static void converse(struct conversation *c, enum preview_state state) {
+	static const char info[] =
+		"Place your finger on the fingerprint reader";
+	static const char refused[] = "Authentication failure";
+	bool login = c->user_length == 0;
+	c->state = login ? CONVERSATION_IDLE : CONVERSATION_PROMPTING;
+	c->prompt = GREETD_PROMPT_SECRET;
+	snprintf(c->prompt_text, sizeof c->prompt_text, "Password");
+	switch (state) {
+	case PREVIEW_VISIBLE:
+		c->prompt = GREETD_PROMPT_VISIBLE;
+		snprintf(c->prompt_text, sizeof c->prompt_text, "7 + 2");
+		break;
+	case PREVIEW_CHECKING:
+		c->state = CONVERSATION_ANSWERING;
+		break;
+	case PREVIEW_INFO:
+		snprintf(c->note, sizeof c->note, "%s", info);
+		break;
+	case PREVIEW_FAILED:
+	case PREVIEW_ERROR:
+		snprintf(c->note, sizeof c->note, "%s", refused);
+		c->note_error = true;
+		break;
+	case PREVIEW_OFFLINE:
+		c->offline = "Not connected to greetd";
+		break;
+	case PREVIEW_IDLE:
+	case PREVIEW_TYPING:
+	case PREVIEW_REVEALED:
+	case PREVIEW_CAPS:
+	case PREVIEW_STATES:
+		break;
+	}
+}
+
+static const char *sample(enum preview_state state) {
+	switch (state) {
+	case PREVIEW_TYPING:
+	case PREVIEW_REVEALED:
+		return "sweetgreet";
+	case PREVIEW_VISIBLE:
+		return "9";
+	default:
+		return "";
+	}
+}
+
+int app_preview(const struct config *config, const char *notice,
+	const struct preview *preview) {
+	enum preview_state state = preview->state;
+	struct secret *secret = secret_create();
+	if (!secret) {
+		return EXIT_FAILURE;
+	}
+	secret_append(secret, sample(state), strlen(sample(state)));
+	struct input input = {
+		.secret = secret,
+		.repeat_fd = -1,
+		.revealed = state == PREVIEW_REVEALED,
+		.caps_lock = state == PREVIEW_CAPS,
+	};
+	struct conversation conversation;
+	conversation_init(&conversation, config->accounts.default_user,
+		config->session.command);
+	converse(&conversation, state);
+	struct field field = {
+		.timer_fd = -1,
+		.failed = state == PREVIEW_FAILED,
+	};
+	struct user user;
+	user_lookup(&user, conversation.user, conversation.user_length);
+	struct avatar avatar;
+	avatar_init(&avatar, config->accounts.avatar_dir, NULL);
+	avatar_show(&avatar, user.login);
 	struct clock clock = {.fd = -1};
-	struct ui_content content = {.config = config};
+	struct ui_content content = {
+		.config = config,
+		.input = &input,
+		.conversation = &conversation,
+		.field = &field,
+		.user = &user,
+		.avatar = &avatar,
+		.notice = notice,
+	};
 	ui_content_start(&content, &clock);
 	int status = write_png(&content, preview);
 	clock_stop(&clock);
+	avatar_finish(&avatar);
+	secret_destroy(secret);
 	return status;
 }

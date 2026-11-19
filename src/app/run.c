@@ -3,15 +3,20 @@
 #include <errno.h>
 #include <poll.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
+#include "accounts/avatar.h"
+#include "accounts/user.h"
 #include "app/signals.h"
+#include "app/worker.h"
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
 #include "render/text.h"
 #include "ui/clock.h"
+#include "ui/field.h"
 #include "ui/ui.h"
 #include "wayland/display.h"
 #include "wayland/window.h"
@@ -22,6 +27,8 @@ enum {
 	FD_REPEAT,
 	FD_GREETD,
 	FD_CLOCK,
+	FD_FIELD,
+	FD_WORKER,
 	FD_COUNT,
 };
 
@@ -31,6 +38,10 @@ struct app {
 	struct input input;
 	struct conversation conversation;
 	struct clock clock;
+	struct field field;
+	struct worker worker;
+	struct user user;
+	struct avatar avatar;
 	struct ui_content content;
 	const struct timespec *start;
 	bool shown;
@@ -45,15 +56,40 @@ static double elapsed_ms(const struct timespec *start) {
 	       (double)(now.tv_nsec - start->tv_nsec) / 1e6;
 }
 
-// drawing from the loop makes a burst of events cost one frame; fonts and
-// greetd come only once the first frame is out
+// what the card shows follows the login, the conversation and the keys
+static void follow(struct app *app) {
+	struct conversation *c = &app->conversation;
+	if (c->refused) {
+		c->refused = false;
+		field_fail(&app->field);
+		app->input.changed = true;
+	}
+	// the conversation's login is plain text, as the user lookup needs
+	if (strcmp(c->user, app->user.login) != 0) {
+		user_lookup(&app->user, c->user, c->user_length);
+		avatar_show(&app->avatar, app->user.login);
+		app->input.changed = true;
+	}
+	if (app->input.changed) {
+		app->input.changed = false;
+		window_mark_dirty(&app->window, UI_CARD);
+	}
+}
+
+// drawing from the loop makes a burst of events cost one frame; fonts, the
+// worker and greetd come only once the first frame is out
 static void render(struct app *app) {
 	if (window_render(&app->window) && !app->shown) {
 		wl_display_flush(app->display.wl);
 		log_info("first frame in %.1f ms", elapsed_ms(app->start));
 		app->shown = true;
 		text_prepare();
+		// without it the avatar shows initials
+		worker_start(&app->worker);
 		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
+	}
+	if (app->shown) {
+		follow(app);
 	}
 	if (window_render_ui(&app->window, &app->content) && !app->ui_shown) {
 		log_info("first UI frame in %.1f ms", elapsed_ms(app->start));
@@ -71,6 +107,15 @@ static bool flush(struct wl_display *wl, short *events) {
 		*events |= POLLOUT;
 	}
 	return true;
+}
+
+static void collect(struct app *app) {
+	for (struct worker_job *job = worker_collect(&app->worker); job;
+		job = job->next) {
+		if (job == &app->avatar.job && avatar_collect(&app->avatar)) {
+			window_mark_dirty(&app->window, UI_CARD);
+		}
+	}
 }
 
 // reads what the compositor sent before it closed, such as a protocol error
@@ -92,6 +137,8 @@ static int run(struct app *app) {
 		[FD_SIGNAL] = {.fd = app->signal_fd, .events = POLLIN},
 		[FD_REPEAT] = {.fd = app->input.repeat_fd, .events = POLLIN},
 		[FD_CLOCK] = {.fd = app->clock.fd, .events = POLLIN},
+		[FD_FIELD] = {.fd = app->field.timer_fd, .events = POLLIN},
+		[FD_WORKER] = {.events = POLLIN},
 	};
 
 	for (;;) {
@@ -103,6 +150,7 @@ static int run(struct app *app) {
 		render(app);
 		// a negative fd is skipped, so a lost greetd stays out of poll
 		fds[FD_GREETD].fd = conversation->socket.fd;
+		fds[FD_WORKER].fd = app->worker.fd;
 		fds[FD_GREETD].events = conversation_events(conversation);
 		if (!flush(wl, &fds[FD_WAYLAND].events)) {
 			read_last_error(wl);
@@ -140,9 +188,17 @@ static int run(struct app *app) {
 			clock_update(&app->clock)) {
 			window_mark_dirty(&app->window, UI_CLOCK);
 		}
+		if (fds[FD_FIELD].revents & POLLIN) {
+			field_expire(&app->field);
+			app->input.changed = true;
+		}
+		if (fds[FD_WORKER].revents & POLLIN) {
+			collect(app);
+		}
 		if (fds[FD_GREETD].revents) {
 			conversation_ready(
 				conversation, fds[FD_GREETD].revents);
+			app->input.changed = true;
 		}
 		// greetd starts the session once we are gone
 		if (conversation->state == CONVERSATION_STARTED) {
@@ -155,28 +211,45 @@ lost:
 	return EXIT_FAILURE;
 }
 
-int app_run(const struct config *config, const struct timespec *start) {
+int app_run(const struct config *config, const char *notice,
+	const struct timespec *start) {
 	struct app app = {
 		.input = {.repeat_fd = -1},
 		.clock = {.fd = -1},
-		.content = {.config = config},
+		.field = {.timer_fd = -1},
+		.worker = {.fd = -1},
 		.start = start,
 		.signal_fd = -1,
 	};
+	app.content = (struct ui_content){
+		.config = config,
+		.input = &app.input,
+		.conversation = &app.conversation,
+		.field = &app.field,
+		.user = &app.user,
+		.avatar = &app.avatar,
+		.notice = notice,
+	};
 	conversation_init(&app.conversation, config->accounts.default_user,
 		config->session.command);
+	avatar_init(&app.avatar, config->accounts.avatar_dir, &app.worker);
 	ui_content_start(&app.content, &app.clock);
 	int status = EXIT_FAILURE;
-	if (signals_open(&app.signal_fd) &&
-		input_init(&app.input, &app.conversation) &&
+	if (signals_open(&app.signal_fd) && field_init(&app.field) &&
+		input_init(&app.input, &app.conversation, &app.field) &&
 		display_connect(&app.display, &app.input) &&
 		window_create(
 			&app.window, &app.display, config->background.color)) {
+		app.display.window = &app.window;
 		status = run(&app);
 	}
+	// a running job finishes first; it owns the avatar pictures till then
+	worker_stop(&app.worker);
 	window_destroy(&app.window);
 	display_disconnect(&app.display);
+	avatar_finish(&app.avatar);
 	input_finish(&app.input);
+	field_finish(&app.field);
 	conversation_finish(&app.conversation);
 	clock_stop(&app.clock);
 	if (app.signal_fd >= 0) {

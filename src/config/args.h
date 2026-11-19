@@ -20,8 +20,26 @@ enum args_action {
 	ARGS_VERSION,
 };
 
+// what the card shows in a preview
+enum preview_state {
+	PREVIEW_IDLE,
+	PREVIEW_TYPING,
+	PREVIEW_REVEALED,
+	PREVIEW_VISIBLE,
+	PREVIEW_CHECKING,
+	PREVIEW_FAILED,
+	PREVIEW_CAPS,
+	PREVIEW_INFO,
+	PREVIEW_ERROR,
+	PREVIEW_OFFLINE,
+	PREVIEW_STATES,
+};
+
+extern const char *const preview_state_names[PREVIEW_STATES];
+
 struct preview {
 	const char *path;
+	enum preview_state state;
 	// the output's size in pixels, and its scale in 120ths
 	int32_t width;
 	int32_t height;

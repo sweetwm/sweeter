@@ -354,6 +354,17 @@ void window_mark_dirty(struct window *window, enum ui_part part) {
 	}
 }
 
+// pointer coordinates on the card part are its logical pixels
+enum ui_hit window_hit(const struct window *window,
+	const struct wl_surface *surface, double x, double y) {
+	const struct panel *panel = window->panels[UI_CARD];
+	if (!window->ui || !panel || panel->hidden ||
+		panel->surface != surface) {
+		return UI_HIT_NONE;
+	}
+	return ui_hit(window->ui->content, &panel->rect, x, y);
+}
+
 // the UI and the roles go before their surface, the buffer after it
 void window_destroy(struct window *window) {
 	drop_ui(window);

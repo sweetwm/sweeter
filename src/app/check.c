@@ -24,9 +24,27 @@ static bool socket_ok(void) {
 	return true;
 }
 
+// a missing directory only means initials, but it is likely a typo
+static bool avatar_dir_ok(const char *dir) {
+	struct stat info;
+	if (!dir[0]) {
+		return true;
+	}
+	if (stat(dir, &info) != 0) {
+		log_error("accounts.avatar_dir %s: %m", dir);
+		return false;
+	}
+	if (!S_ISDIR(info.st_mode)) {
+		log_error("accounts.avatar_dir %s is not a directory", dir);
+		return false;
+	}
+	return true;
+}
+
 bool app_check(const struct config *config, bool config_ok) {
 	bool ok = config_ok;
 	ok &= socket_ok();
+	ok &= avatar_dir_ok(config->accounts.avatar_dir);
 	if (!config->session.command[0]) {
 		log_warn("session.command is empty; a login has no session "
 			 "to start");

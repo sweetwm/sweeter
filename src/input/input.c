@@ -16,6 +16,7 @@
 #include "input/keyboard.h"
 #include "input/secret.h"
 #include "log.h"
+#include "ui/field.h"
 
 // through our logger, so its lines look like ours
 __attribute__((format(printf, 3, 0))) static void log_xkb(
@@ -31,9 +32,11 @@ __attribute__((format(printf, 3, 0))) static void log_xkb(
 		"xkbcommon: %s", line);
 }
 
-bool input_init(struct input *input, struct conversation *conversation) {
+bool input_init(struct input *input, struct conversation *conversation,
+	const struct field *field) {
 	*input = (struct input){
 		.conversation = conversation,
+		.field = field,
 		.repeat_fd = -1,
 	};
 	// compositor keymaps arrive compiled, so xkb never reads its include
@@ -158,6 +161,20 @@ static void start_repeat(
 static void clear(struct input *input) {
 	stop_repeat(input);
 	secret_clear(input->secret);
+	input->revealed = false;
+	input->changed = true;
+}
+
+// an empty Enter while a refusal shows would only feed pam_faillock
+static void submit(struct input *input) {
+	stop_repeat(input);
+	struct secret *secret = input->secret;
+	if ((secret->length > 0 || !input->field->failed) &&
+		conversation_submit(input->conversation, secret)) {
+		clear(input);
+	}
+	// a submit may start or end a conversation step either way
+	input->changed = true;
 }
 
 static bool edits(enum key_action action) {
@@ -189,19 +206,14 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 		break;
 	case KEY_SUBMIT:
 		if (!repeat) {
-			stop_repeat(input);
-			if (conversation_submit(input->conversation, secret)) {
-				secret_clear(secret);
-			}
+			submit(input);
 		}
 		break;
 	case KEY_NONE:
 		break;
 	}
 	explicit_bzero(text, sizeof text);
-	if (changed) {
-		input->conversation->failed = false;
-	}
+	input->changed |= changed;
 	return changed && edits(action);
 }
 
@@ -247,5 +259,28 @@ void input_repeat(struct input *input) {
 	}
 	if (!handle(input, input->repeat_keyboard, input->repeat_key, true)) {
 		stop_repeat(input);
+	}
+}
+
+// Shift and the like change nothing on screen, so they cost no draw
+void input_status(struct input *input, struct xkb_state *state) {
+	bool caps = xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CAPS,
+			    XKB_STATE_MODS_LOCKED) > 0;
+	if (caps != input->caps_lock) {
+		input->caps_lock = caps;
+		input->changed = true;
+	}
+}
+
+void input_submit(struct input *input) {
+	if (!conversation_checking(input->conversation)) {
+		submit(input);
+	}
+}
+
+void input_toggle_reveal(struct input *input) {
+	if (!conversation_checking(input->conversation)) {
+		input->revealed = !input->revealed;
+		input->changed = true;
 	}
 }

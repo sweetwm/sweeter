@@ -13,6 +13,8 @@ enum config_type {
 	CONFIG_STRING,
 	// a string that splits as a desktop entry Exec line
 	CONFIG_COMMAND,
+	// empty or absolute
+	CONFIG_PATH,
 };
 
 struct config_key {

@@ -49,8 +49,10 @@ int main(int argc, char **argv) {
 	}
 	log_info("starting Sweetgreet version=%s", SWEETGREET_VERSION);
 	struct config config;
+	char notice[CONFIG_NOTICE_SIZE];
 	bool config_ok = args.ok;
-	config_ok &= config_load(&config, args.config_path, args.no_config);
+	config_ok &=
+		config_load(&config, args.config_path, args.no_config, notice);
 	config_ok &=
 		config_override(&config, args.overrides, args.override_count);
 	config_log(&config);
@@ -59,7 +61,7 @@ int main(int argc, char **argv) {
 						     : EXIT_FAILURE;
 	}
 	if (args.action == ARGS_PREVIEW) {
-		return app_preview(&config, &args.preview);
+		return app_preview(&config, notice, &args.preview);
 	}
-	return app_run(&config, &start);
+	return app_run(&config, notice, &start);
 }

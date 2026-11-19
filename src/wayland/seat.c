@@ -6,6 +6,22 @@
 
 #include "input/keyboard.h"
 #include "log.h"
+#include "wayland/display.h"
+#include "wayland/pointer.h"
+
+static void update_pointer(struct seat *seat, bool has) {
+	if (has && !seat->pointer) {
+		struct wl_pointer *proxy = wl_seat_get_pointer(seat->wl);
+		seat->pointer =
+			proxy ? pointer_create(seat->display, proxy) : NULL;
+		if (!seat->pointer) {
+			log_warn("failed to get a seat's pointer");
+		}
+	} else if (!has && seat->pointer) {
+		pointer_destroy(seat->pointer);
+		seat->pointer = NULL;
+	}
+}
 
 // a seat without its keyboard is logged, and another seat may still type
 static void seat_capabilities(
@@ -15,7 +31,8 @@ static void seat_capabilities(
 	if (keyboard && !seat->keyboard) {
 		struct wl_keyboard *proxy = wl_seat_get_keyboard(wl);
 		seat->keyboard =
-			proxy ? keyboard_create(seat->input, proxy) : NULL;
+			proxy ? keyboard_create(seat->display->input, proxy)
+			      : NULL;
 		if (!seat->keyboard) {
 			log_error("failed to get a seat's keyboard");
 		}
@@ -23,6 +40,7 @@ static void seat_capabilities(
 		keyboard_destroy(seat->keyboard);
 		seat->keyboard = NULL;
 	}
+	update_pointer(seat, capabilities & WL_SEAT_CAPABILITY_POINTER);
 }
 
 static void seat_name(void *data, struct wl_seat *wl, const char *name) {
@@ -45,7 +63,7 @@ static void release(struct wl_seat *wl) {
 }
 
 struct seat *seat_create(
-	struct input *input, struct wl_seat *wl, uint32_t global) {
+	struct display *display, struct wl_seat *wl, uint32_t global) {
 	struct seat *seat = calloc(1, sizeof *seat);
 	if (!seat) {
 		log_error("out of memory allocating a seat");
@@ -53,7 +71,7 @@ struct seat *seat_create(
 		return NULL;
 	}
 	*seat = (struct seat){
-		.input = input,
+		.display = display,
 		.wl = wl,
 		.global = global,
 	};
@@ -66,6 +84,7 @@ void seat_destroy(struct seat *seat) {
 		return;
 	}
 	keyboard_destroy(seat->keyboard);
+	pointer_destroy(seat->pointer);
 	release(seat->wl);
 	free(seat);
 }

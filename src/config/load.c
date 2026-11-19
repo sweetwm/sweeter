@@ -1,12 +1,16 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "config/config.h"
 #include "fs/file.h"
 #include "log.h"
+#include "utf8.h"
 
-bool config_load(struct config *config, const char *path, bool no_config) {
+bool config_load(struct config *config, const char *path, bool no_config,
+	char notice[static CONFIG_NOTICE_SIZE]) {
 	config_defaults(config);
+	notice[0] = '\0';
 	if (no_config) {
 		log_info("--no-config given; using defaults");
 		return true;
@@ -37,6 +41,12 @@ bool config_load(struct config *config, const char *path, bool no_config) {
 	}
 	// a bad file must never cost the login screen
 	log_error("%s: %s; using defaults", path, error);
+	// the error quotes the file, so it is cleaned like greetd's text
+	char line[CONFIG_NOTICE_SIZE] = "";
+	snprintf(line, sizeof line, "Config ignored: %s", error);
+	size_t used = utf8_line(line, strnlen(line, sizeof line), notice,
+		CONFIG_NOTICE_SIZE - 1);
+	notice[used] = '\0';
 	return false;
 }
 

@@ -21,13 +21,27 @@ void ui_content_start(struct ui_content *content, struct clock *clock) {
 
 static void set_fonts(struct ui *ui) {
 	const struct config *config = ui->content->config;
+	const char *font = config->theme.font;
 	double s = scale_factor(ui->scale);
 	text_set_font(ui->time, config->theme.clock_font,
 		ui_theme.time_size * s, ui_theme.clock_width * s);
 	text_set_spacing(ui->time, ui_theme.time_tracking * s);
 	ui->digits = (struct text_digits){0};
-	text_set_font(ui->date, config->theme.font, ui_theme.date_size * s,
+	text_set_font(ui->date, font, ui_theme.date_size * s,
 		ui_theme.clock_width * s);
+	// the card's text column, inside its padding
+	double column = (ui_theme.card_width - 2 * ui_theme.card_padding) * s;
+	text_set_font(ui->name, font, ui_theme.name_size * s, column);
+	text_set_weight(ui->name, PANGO_WEIGHT_SEMIBOLD);
+	text_set_font(ui->login, font, ui_theme.login_size * s, column);
+	text_set_font(ui->initials, font, ui_theme.initials_size * s,
+		ui_theme.avatar_size * s);
+	text_set_weight(ui->initials, PANGO_WEIGHT_SEMIBOLD);
+	// the field sets its own width, which depends on the eye
+	text_set_font(ui->entry, font, ui_theme.entry_size * s, column);
+	text_set_font(ui->mask, font, ui_theme.mask_size * s, column);
+	text_set_spacing(ui->mask, ui_theme.mask_spacing * s);
+	text_set_font(ui->status, font, ui_theme.status_size * s, column);
 }
 
 struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
@@ -41,8 +55,15 @@ struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
 		.scale = scale,
 		.time = text_layout_create(),
 		.date = text_layout_create(),
+		.name = text_layout_create(),
+		.login = text_layout_create(),
+		.initials = text_layout_create(),
+		.entry = text_layout_create(),
+		.mask = text_layout_create(),
+		.status = text_layout_create(),
 	};
-	if (!ui->time || !ui->date) {
+	if (!ui->time || !ui->date || !ui->name || !ui->login ||
+		!ui->initials || !ui->entry || !ui->mask || !ui->status) {
 		log_error("failed to create the UI's text layouts");
 		ui_destroy(ui);
 		return NULL;
@@ -55,6 +76,8 @@ void ui_set_scale(struct ui *ui, uint32_t scale) {
 	if (scale != ui->scale) {
 		ui->scale = scale;
 		set_fonts(ui);
+		cairo_surface_destroy(ui->avatar);
+		ui->avatar = NULL;
 	}
 }
 
@@ -62,11 +85,13 @@ void ui_destroy(struct ui *ui) {
 	if (!ui) {
 		return;
 	}
-	PangoLayout *layouts[] = {ui->time, ui->date};
+	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
+		ui->initials, ui->entry, ui->mask, ui->status};
 	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
 		if (layouts[i]) {
 			g_object_unref(layouts[i]);
 		}
 	}
+	cairo_surface_destroy(ui->avatar);
 	free(ui);
 }

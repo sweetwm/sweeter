@@ -21,11 +21,20 @@ format = "%A, %B %-d"
 [accounts]
 # The login asked for at start; empty means the login name is typed first
 default = ""
+# Pictures named after each login, a PNG, tried after
+# /var/lib/AccountsService/icons/<login>; empty for none. An absolute path
+# the greeter user can read; without a picture the card shows initials
+avatar_dir = ""
 
 [session]
 # The session to start after the login, as a desktop entry Exec line,
 # for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
 command = ""
+
+[input]
+# The eye in the field that shows a hidden answer as typed. Shown text goes
+# through the font renderer, which keeps copies the greeter cannot wipe
+reveal_toggle = true
 
 [theme]
 # Pango font descriptions: families, then optional style words
@@ -34,5 +43,11 @@ clock_font = "Inter, sans-serif Light"
 # Colours as "#rrggbb" or "#rrggbbaa"
 text = "#e6e8ee"
 muted = "#9aa1b0"
+dim = "#6c7385"
 panel = "#282c369e"
 border = "#ffffff14"
+field = "#1f2229"
+accent = "#7aa2f7"
+accent2 = "#9d8cf5"
+warning = "#e0af68"
+error = "#f7768e"

@@ -58,6 +58,10 @@ bool window_render_ui(struct window *window, const struct ui_content *content);
 
 void window_mark_dirty(struct window *window, enum ui_part part);
 
+// what a pointer at (x, y) on surface would press
+enum ui_hit window_hit(const struct window *window,
+	const struct wl_surface *surface, double x, double y);
+
 void window_destroy(struct window *window);
 
 #endif

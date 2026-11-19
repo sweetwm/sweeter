@@ -19,6 +19,9 @@ PangoLayout *text_layout_create(void);
 void text_set_font(
 	PangoLayout *layout, const char *font, double pixels, double width);
 
+// the layout's font at another weight, for the layout's own emphasis
+void text_set_weight(PangoLayout *layout, PangoWeight weight);
+
 // extra room after each character
 void text_set_spacing(PangoLayout *layout, double pixels);
 

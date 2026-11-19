@@ -12,10 +12,11 @@ meson setup --reconfigure build-valgrind --werror -Dbuildtype=debug
 
 ninja -C build-valgrind
 
+# the window needs a compositor; dev.md has the nested runs
 valgrind \
 	--leak-check=full \
 	--show-leak-kinds=definite,possible \
 	--num-callers=40 \
 	--track-origins=yes \
 	--error-exitcode=125 \
-	./build-valgrind/sweetgreet
+	./build-valgrind/sweetgreet --check --no-config

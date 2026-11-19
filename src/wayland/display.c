@@ -1,0 +1,160 @@
+#include "wayland/display.h"
+
+#include <errno.h>
+#include <stdint.h>
+#include <string.h>
+#include <wayland-client.h>
+
+#include "log.h"
+#include "viewporter-client-protocol.h"
+#include "xdg-shell-client-protocol.h"
+
+// highest versions whose requests and events this code handles
+enum {
+	COMPOSITOR_VERSION = 4,
+	SHM_VERSION = 1,
+	// 4 brings configure_bounds, the size to take from a 0x0 configure
+	WM_BASE_VERSION = 4,
+	VIEWPORTER_VERSION = 1,
+};
+
+static void *bind(struct wl_registry *registry, uint32_t name,
+	const struct wl_interface *interface, uint32_t advertised,
+	uint32_t supported) {
+	return wl_registry_bind(registry, name, interface,
+		advertised < supported ? advertised : supported);
+}
+
+static void wm_base_ping(
+	void *data, struct xdg_wm_base *wm_base, uint32_t serial) {
+	(void)data;
+	xdg_wm_base_pong(wm_base, serial);
+}
+
+static const struct xdg_wm_base_listener wm_base_listener = {
+	.ping = wm_base_ping,
+};
+
+static bool is(const char *interface, const struct wl_interface *wanted) {
+	return strcmp(interface, wanted->name) == 0;
+}
+
+static void registry_global(void *data, struct wl_registry *registry,
+	uint32_t name, const char *interface, uint32_t version) {
+	struct display *display = data;
+
+	// a second advertisement of a global we already hold is ignored
+	if (!display->compositor && is(interface, &wl_compositor_interface)) {
+		display->compositor = bind(registry, name,
+			&wl_compositor_interface, version, COMPOSITOR_VERSION);
+	} else if (!display->shm && is(interface, &wl_shm_interface)) {
+		display->shm = bind(registry, name, &wl_shm_interface, version,
+			SHM_VERSION);
+	} else if (!display->wm_base && is(interface, &xdg_wm_base_interface)) {
+		display->wm_base = bind(registry, name, &xdg_wm_base_interface,
+			version, WM_BASE_VERSION);
+		if (display->wm_base) {
+			xdg_wm_base_add_listener(
+				display->wm_base, &wm_base_listener, display);
+		}
+	} else if (!display->viewporter &&
+		   is(interface, &wp_viewporter_interface)) {
+		display->viewporter = bind(registry, name,
+			&wp_viewporter_interface, version, VIEWPORTER_VERSION);
+	}
+}
+
+static void registry_global_remove(
+	void *data, struct wl_registry *registry, uint32_t name) {
+	(void)data;
+	(void)registry;
+	(void)name;
+}
+
+static const struct wl_registry_listener registry_listener = {
+	.global = registry_global,
+	.global_remove = registry_global_remove,
+};
+
+static const char *missing_global(const struct display *display) {
+	if (!display->compositor) {
+		return wl_compositor_interface.name;
+	}
+	if (!display->shm) {
+		return wl_shm_interface.name;
+	}
+	if (!display->wm_base) {
+		return xdg_wm_base_interface.name;
+	}
+	if (!display->viewporter) {
+		return wp_viewporter_interface.name;
+	}
+	return NULL;
+}
+
+bool display_connect(struct display *display) {
+	*display = (struct display){0};
+	display->wl = wl_display_connect(NULL);
+	if (!display->wl) {
+		log_error("failed to connect to Wayland: %m");
+		return false;
+	}
+
+	display->registry = wl_display_get_registry(display->wl);
+	if (!display->registry || wl_registry_add_listener(display->registry,
+					  &registry_listener, display) != 0) {
+		log_error("failed to create the Wayland registry");
+		return false;
+	}
+	if (wl_display_roundtrip(display->wl) < 0) {
+		display_log_lost(display);
+		return false;
+	}
+
+	const char *missing = missing_global(display);
+	if (missing) {
+		log_error(
+			"the compositor does not offer the required global %s",
+			missing);
+		return false;
+	}
+	return true;
+}
+
+void display_log_lost(struct display *display) {
+	int error = wl_display_get_error(display->wl);
+	if (error == EPROTO) {
+		const struct wl_interface *interface = NULL;
+		uint32_t id = 0;
+		uint32_t code = wl_display_get_protocol_error(
+			display->wl, &interface, &id);
+		log_error("Wayland protocol error %u on %s@%u", code,
+			interface ? interface->name : "unknown", id);
+		return;
+	}
+	log_error(
+		"Wayland connection lost: %s", strerror(error ? error : errno));
+}
+
+void display_disconnect(struct display *display) {
+	if (!display->wl) {
+		return;
+	}
+	if (display->viewporter) {
+		wp_viewporter_destroy(display->viewporter);
+	}
+	if (display->wm_base) {
+		xdg_wm_base_destroy(display->wm_base);
+	}
+	if (display->shm) {
+		wl_shm_destroy(display->shm);
+	}
+	if (display->compositor) {
+		wl_compositor_destroy(display->compositor);
+	}
+	if (display->registry) {
+		wl_registry_destroy(display->registry);
+	}
+	wl_display_disconnect(display->wl);
+	*display = (struct display){0};
+}

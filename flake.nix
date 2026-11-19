@@ -19,8 +19,11 @@
           meson,
           ninja,
           pkg-config,
+          wayland-scanner,
           scdoc,
           versionCheckHook,
+          wayland,
+          wayland-protocols,
         }:
         stdenv.mkDerivation {
           pname = "sweetgreet";
@@ -34,17 +37,24 @@
             fileset = lib.fileset.unions [
               ./meson.build
               ./src
+              ./protocol
               ./doc
               ./third_party
             ];
           };
 
           strictDeps = true;
+          depsBuildBuild = [ pkg-config ];
           nativeBuildInputs = [
             meson
             ninja
             pkg-config
+            wayland-scanner
             scdoc
+          ];
+          buildInputs = [
+            wayland
+            wayland-protocols
           ];
 
           nativeInstallCheckInputs = [ versionCheckHook ];

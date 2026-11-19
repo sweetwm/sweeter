@@ -2,6 +2,9 @@
 #define SWEETGREET_WAYLAND_DISPLAY_H
 
 #include <stdbool.h>
+#include <wayland-util.h>
+
+struct input;
 
 struct display {
 	struct wl_display *wl;
@@ -10,10 +13,13 @@ struct display {
 	struct wl_shm *shm;
 	struct xdg_wm_base *wm_base;
 	struct wp_viewporter *viewporter;
+	struct wl_list seats;
+	// every seat's keyboard types into it
+	struct input *input;
 };
 
 // connects and binds the required globals in one roundtrip
-bool display_connect(struct display *display);
+bool display_connect(struct display *display, struct input *input);
 
 // logs why the connection ended, including any protocol error
 void display_log_lost(struct display *display);

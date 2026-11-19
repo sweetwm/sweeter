@@ -16,6 +16,7 @@ const char args_usage[] =
 	"  --set KEY=VALUE   Set any config key, e.g. "
 	"background.color=#000000\n"
 	"  --color HEX       Same as --set background.color=HEX\n"
+	"  --user LOGIN      Same as --set accounts.default=LOGIN\n"
 	"  --check           Report problems with the config, then exit\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
@@ -27,6 +28,7 @@ struct alias {
 
 static const struct alias aliases[] = {
 	{"--color", "background.color"},
+	{"--user", "accounts.default"},
 };
 
 static bool is(const char *arg, const char *short_name, const char *name) {

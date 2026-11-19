@@ -28,6 +28,7 @@ add_project_arguments(
 fs = import('fs')
 
 wayland_client = dependency('wayland-client')
+xkbcommon = dependency('xkbcommon')
 # xdg_toplevel.configure_bounds arrived in 1.21
 wayland_protocols = dependency('wayland-protocols', version: '>= 1.21')
 wayland_scanner = find_program(
@@ -56,6 +57,7 @@ sweetgreet_inc = include_directories('src')
 sweetgreet = executable(
 	'sweetgreet',
 	'src/main.c',
+	'src/app/check.c',
 	'src/app/run.c',
 	'src/app/signals.c',
 	'src/config/args.c',
@@ -63,14 +65,26 @@ sweetgreet = executable(
 	'src/config/parse.c',
 	'src/config/schema.c',
 	'src/fs/file.c',
+	'src/greetd/conversation.c',
+	'src/greetd/reply.c',
+	'src/greetd/request.c',
+	'src/greetd/socket.c',
+	'src/input/input.c',
+	'src/input/key.c',
+	'src/input/keyboard.c',
+	'src/input/secret.c',
 	'src/log.c',
+	'src/sessions/exec.c',
+	'src/utf8.c',
 	'src/wayland/buffer.c',
 	'src/wayland/display.c',
+	'src/wayland/seat.c',
 	'src/wayland/window.c',
 	include_directories: sweetgreet_inc,
 	dependencies: [
 		tomlc17_dep,
 		wayland_client,
+		xkbcommon,
 		sweetgreet_protocols_dep,
 	],
 	install: true,

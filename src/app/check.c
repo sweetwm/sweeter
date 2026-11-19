@@ -1,0 +1,40 @@
+#include <stdlib.h>
+#include <sys/stat.h>
+
+#include "app/app.h"
+#include "log.h"
+
+// unset is fine: greetd sets it for the greeter, not for an admin's shell
+static bool socket_ok(void) {
+	const char *path = getenv("GREETD_SOCK");
+	struct stat info;
+	if (!path || !path[0]) {
+		log_info("GREETD_SOCK is not set; greetd sets it for the "
+			 "greeter");
+		return true;
+	}
+	if (stat(path, &info) != 0) {
+		log_error("GREETD_SOCK %s: %m", path);
+		return false;
+	}
+	if (!S_ISSOCK(info.st_mode)) {
+		log_error("GREETD_SOCK %s is not a socket", path);
+		return false;
+	}
+	return true;
+}
+
+bool app_check(const struct config *config, bool config_ok) {
+	bool ok = config_ok;
+	ok &= socket_ok();
+	if (!config->session.command[0]) {
+		log_warn("session.command is empty; a login has no session "
+			 "to start");
+	}
+	if (!ok) {
+		log_error("--check found problems");
+		return false;
+	}
+	log_info("--check found no problems");
+	return true;
+}

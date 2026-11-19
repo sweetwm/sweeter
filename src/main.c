@@ -52,12 +52,8 @@ int main(int argc, char **argv) {
 		config_override(&config, args.overrides, args.override_count);
 	config_log(&config);
 	if (args.action == ARGS_CHECK) {
-		if (!config_ok) {
-			log_error("--check found problems");
-			return EXIT_FAILURE;
-		}
-		log_info("--check found no problems");
-		return EXIT_SUCCESS;
+		return app_check(&config, config_ok) ? EXIT_SUCCESS
+						     : EXIT_FAILURE;
 	}
 	return app_run(&config, &start);
 }

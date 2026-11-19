@@ -24,6 +24,7 @@
           versionCheckHook,
           wayland,
           wayland-protocols,
+          libxkbcommon,
         }:
         stdenv.mkDerivation {
           pname = "sweetgreet";
@@ -55,6 +56,7 @@
           buildInputs = [
             wayland
             wayland-protocols
+            libxkbcommon
           ];
 
           nativeInstallCheckInputs = [ versionCheckHook ];

@@ -7,6 +7,7 @@
 
 #include "log.h"
 #include "viewporter-client-protocol.h"
+#include "wayland/seat.h"
 #include "xdg-shell-client-protocol.h"
 
 // highest versions whose requests and events this code handles
@@ -16,6 +17,8 @@ enum {
 	// 4 brings configure_bounds, the size to take from a 0x0 configure
 	WM_BASE_VERSION = 4,
 	VIEWPORTER_VERSION = 1,
+	// 7 maps the keymap MAP_PRIVATE
+	SEAT_VERSION = 7,
 };
 
 static void *bind(struct wl_registry *registry, uint32_t name,
@@ -34,6 +37,17 @@ static void wm_base_ping(
 static const struct xdg_wm_base_listener wm_base_listener = {
 	.ping = wm_base_ping,
 };
+
+static void add_seat(struct display *display, uint32_t name, uint32_t version) {
+	struct wl_seat *wl = bind(display->registry, name, &wl_seat_interface,
+		version, SEAT_VERSION);
+	struct seat *seat = wl ? seat_create(display->input, wl, name) : NULL;
+	if (!seat) {
+		log_error("failed to bind a seat");
+		return;
+	}
+	wl_list_insert(display->seats.prev, &seat->link);
+}
 
 static bool is(const char *interface, const struct wl_interface *wanted) {
 	return strcmp(interface, wanted->name) == 0;
@@ -61,14 +75,23 @@ static void registry_global(void *data, struct wl_registry *registry,
 		   is(interface, &wp_viewporter_interface)) {
 		display->viewporter = bind(registry, name,
 			&wp_viewporter_interface, version, VIEWPORTER_VERSION);
+	} else if (is(interface, &wl_seat_interface)) {
+		add_seat(display, name, version);
 	}
 }
 
 static void registry_global_remove(
 	void *data, struct wl_registry *registry, uint32_t name) {
-	(void)data;
 	(void)registry;
-	(void)name;
+	struct display *display = data;
+	struct seat *seat = NULL;
+	wl_list_for_each(seat, &display->seats, link) {
+		if (seat->global == name) {
+			wl_list_remove(&seat->link);
+			seat_destroy(seat);
+			return;
+		}
+	}
 }
 
 static const struct wl_registry_listener registry_listener = {
@@ -92,8 +115,9 @@ static const char *missing_global(const struct display *display) {
 	return NULL;
 }
 
-bool display_connect(struct display *display) {
-	*display = (struct display){0};
+bool display_connect(struct display *display, struct input *input) {
+	*display = (struct display){.input = input};
+	wl_list_init(&display->seats);
 	display->wl = wl_display_connect(NULL);
 	if (!display->wl) {
 		log_error("failed to connect to Wayland: %m");
@@ -139,6 +163,12 @@ void display_log_lost(struct display *display) {
 void display_disconnect(struct display *display) {
 	if (!display->wl) {
 		return;
+	}
+	struct seat *seat = NULL;
+	struct seat *next = NULL;
+	wl_list_for_each_safe(seat, next, &display->seats, link) {
+		wl_list_remove(&seat->link);
+		seat_destroy(seat);
 	}
 	if (display->viewporter) {
 		wp_viewporter_destroy(display->viewporter);

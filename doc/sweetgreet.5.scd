@@ -19,18 +19,40 @@ without starting.
 Every key can also be set with *--set* _KEY_=_VALUE_, which wins over the
 file.
 
-Colours are _"#rrggbb"_ or _"#rrggbbaa"_.
+Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Strings are at most 127 bytes of
+UTF-8 without control characters.
 
 # BACKGROUND
 
 *background.color*
 	The background colour. Default _"#23262e"_.
 
+# ACCOUNTS
+
+*accounts.default*
+	The login name asked for at start, so only its prompts remain. Empty
+	means the login name is typed first. Default _""_.
+
+# SESSION
+
+*session.command*
+	The session greetd starts after the login, as a desktop entry *Exec*
+	line: arguments split at spaces, double quotes around an argument with
+	spaces, and inside them a backslash before _"_, _`_, _$_ and _\\_. Field
+	codes such as _%U_ are dropped and _%%_ is a percent sign. At most 1023
+	bytes and 64 arguments. greetd runs it through the user's shell, and
+	*sweetgreet* quotes every argument so the shell gets them back exactly.
+	It starts with *XDG_SESSION_TYPE=wayland*. Empty means a login has no
+	session to start. Default _""_.
+
 # EXAMPLE
 
 ```
 [background]
 color = "#1a1b26"
+
+[session]
+command = "sway --unsupported-gpu"
 ```
 
 # SEE ALSO

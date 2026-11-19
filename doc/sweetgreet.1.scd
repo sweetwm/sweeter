@@ -15,8 +15,12 @@ sweetgreet - graphical greeter for greetd
 *sweetgreet* is a login screen for *greetd*(1). greetd runs it inside a
 Wayland compositor, for example _cage -s -- sweetgreet_.
 
-This version opens a fullscreen window in *background.color* and waits. The
-login screen is not written yet.
+This version opens a fullscreen window in *background.color* and draws no
+login screen yet; the login is typed blind. When *accounts.default* is empty,
+the first line typed and Enter is the login name. Then each prompt greetd
+sends takes the next line and Enter. Escape at a prompt cancels it and starts
+over, and goes back to the login name when it was typed. After greetd accepts
+the session, *sweetgreet* exits and greetd starts *session.command*.
 
 # OPTIONS
 
@@ -37,9 +41,14 @@ logged and ignored; it never stops the greeter from starting.
 *--color* _HEX_
 	Same as *--set background.color=*_HEX_.
 
+*--user* _LOGIN_
+	Same as *--set accounts.default=*_LOGIN_.
+
 *--check*
-	Report problems with the configuration and the flags, then exit. Exits
-	1 if the configuration file or a flag was refused.
+	Report problems with the configuration, the flags and *GREETD_SOCK*,
+	then exit. Exits 1 if the configuration file or a flag was refused, or
+	if *GREETD_SOCK* is set but is not a socket. An unset *GREETD_SOCK* is
+	fine: greetd sets it only for the greeter.
 
 *-h*, *--help*
 	Print help and exit.
@@ -57,7 +66,10 @@ logged and ignored; it never stops the greeter from starting.
 
 # EXIT STATUS
 
-0 after *SIGTERM* or *SIGINT*, or when *--check* found no problems. Non-zero
+0 after greetd accepted the session, after *SIGTERM* or *SIGINT*, or when
+*--check* found no problems. A missing or lost greetd connection never ends
+the greeter: it stays up and logs the error, since greetd itself fails when
+its greeter exits without a session. Non-zero
 when the Wayland connection fails or is lost, the compositor lacks a required
 global, or *--check* found a problem.
 
@@ -69,6 +81,9 @@ global, or *--check* found a problem.
 
 *WAYLAND_DISPLAY*
 	The compositor to connect to.
+
+*GREETD_SOCK*
+	The greetd socket, set by greetd. Without it nobody can log in.
 
 # FILES
 

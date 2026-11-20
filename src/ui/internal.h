@@ -141,6 +141,11 @@ struct ui_theme {
 	int32_t pill_size;
 	// room kept for the label, which the layout cannot measure
 	int32_t pill_room;
+	// between the pills of the top right corner
+	int32_t pills_gap;
+	// the status pill's icons and text, apart, and the room for 100%
+	int32_t status_gap;
+	int32_t status_room;
 };
 
 extern const struct ui_theme ui_theme;
@@ -223,6 +228,12 @@ int32_t ui_pill_width(void);
 // the hostname or the layout pill
 void ui_draw_pill(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
+
+// the part's width, as wide as the pill
+int32_t ui_status_width(void);
+
+// the battery's level, as wide as its part so it never changes size
+void ui_draw_status_pill(struct ui *ui, cairo_t *cr);
 
 // the clock part's height for the lines the config shows
 int32_t ui_clock_height(const struct config *config);

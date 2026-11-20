@@ -39,4 +39,11 @@ void icon_monitor(cairo_t *cr, double x, double y, double size);
 // the keyboard layout pill
 void icon_keyboard(cairo_t *cr, double x, double y, double size);
 
+void icon_battery(cairo_t *cr, double x, double y, double size);
+
+void icon_battery_level(
+	cairo_t *cr, double x, double y, double size, double level);
+
+void icon_bolt(cairo_t *cr, double x, double y, double size);
+
 #endif

@@ -1,7 +1,9 @@
 #include <math.h>
+#include <stdio.h>
 
 #include "config/config.h"
 #include "input/input.h"
+#include "power/battery.h"
 #include "render/icon.h"
 #include "render/text.h"
 #include "ui/internal.h"
@@ -39,4 +41,53 @@ void ui_draw_pill(struct ui *ui, enum ui_part part, cairo_t *cr,
 		icon_keyboard(cr, x + icon / 2, bottom / 2, icon);
 	}
 	text_draw(cr, label, x + icon + t->pill_gap * s, bottom / 2);
+}
+
+// the level turns the warning colour at 20 % and the error colour at 10 %,
+// but only on battery power
+static struct color level_color(
+	const struct config *config, const struct battery *battery) {
+	if (!battery->charging && battery->percent <= 10) {
+		return config->theme.error;
+	}
+	if (!battery->charging && battery->percent <= 20) {
+		return config->theme.warning;
+	}
+	return config->theme.ok;
+}
+
+void ui_draw_status_pill(struct ui *ui, cairo_t *cr) {
+	const struct ui_content *content = ui->content;
+	const struct config *config = content->config;
+	const struct battery *battery = content->battery;
+	const struct ui_theme *t = &ui_theme;
+	uint32_t scale = ui->scale;
+	double s = scale_factor(scale);
+	double right = scale_physical(scale, ui_status_width());
+	double bottom = scale_physical(scale, t->pill_height);
+	ui_pill(cr, 0, 0, right, bottom, scale, config->theme.panel,
+		config->theme.border);
+	double icon = t->pill_icon * s;
+	double x = t->pill_pad * s + icon / 2;
+	ui_set_source(cr, config->theme.text, 1);
+	icon_battery(cr, x, bottom / 2, icon);
+	// too small for a bolt over the bar; the text still tells the level
+	ui_set_source(cr, level_color(config, battery), 1);
+	if (battery->charging) {
+		icon_bolt(cr, x, bottom / 2, icon);
+	} else {
+		icon_battery_level(
+			cr, x, bottom / 2, icon, battery->percent / 100.0);
+	}
+	char label[8];
+	snprintf(label, sizeof label, "%d%%", (int)battery->percent);
+	text_set(ui->battery, label);
+	PangoRectangle logical;
+	pango_layout_get_extents(ui->battery, NULL, &logical);
+	double room = t->status_room * s;
+	double left = (t->pill_pad + t->pill_icon + t->status_gap) * s;
+	ui_set_source(cr, config->theme.text, 1);
+	text_draw(cr, ui->battery,
+		left + (room - logical.width / (double)PANGO_SCALE) / 2,
+		bottom / 2);
 }

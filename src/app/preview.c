@@ -12,6 +12,7 @@
 #include "input/input.h"
 #include "input/secret.h"
 #include "log.h"
+#include "power/battery.h"
 #include "power/power.h"
 #include "sessions/sessions.h"
 #include "ui/clock.h"
@@ -157,9 +158,28 @@ static void converse(struct conversation *c, enum preview_state state) {
 	case PREVIEW_USERS:
 	case PREVIEW_POWER:
 	case PREVIEW_CONFIRM:
+	case PREVIEW_CHARGING:
+	case PREVIEW_LOW:
+	case PREVIEW_FULL:
 	case PREVIEW_STATES:
 		break;
 	}
+}
+
+// the machine's own battery, unless the state brings a sample
+static struct battery battery_sample(
+	const struct config *config, enum preview_state state) {
+	struct battery battery = {0};
+	if (state == PREVIEW_CHARGING) {
+		battery = (struct battery){1, 64, true};
+	} else if (state == PREVIEW_LOW) {
+		battery = (struct battery){1, 9, false};
+	} else if (state == PREVIEW_FULL) {
+		battery = (struct battery){1, 100, false};
+	} else if (config->status.battery) {
+		battery_read(BATTERY_ROOT, &battery);
+	}
+	return battery;
 }
 
 static const char *sample(enum preview_state state) {
@@ -197,6 +217,9 @@ int app_preview(const struct config *config, const char *notice,
 	bool menu = state == PREVIEW_MENU;
 	bool switcher = state == PREVIEW_USERS;
 	bool buttons = state == PREVIEW_POWER;
+	struct battery battery = battery_sample(config, state);
+	bool pills = buttons || state == PREVIEW_CHARGING ||
+		     state == PREVIEW_LOW || state == PREVIEW_FULL;
 	// the last button, shut down by default
 	if (state == PREVIEW_CONFIRM && power.count > 0) {
 		power.armed = power.count - 1;
@@ -227,7 +250,7 @@ int app_preview(const struct config *config, const char *notice,
 		.power_hover = state == PREVIEW_CONFIRM && power.count > 0
 				       ? (int)power.count - 1
 				       : INPUT_HOVER_NONE,
-		.layouts = buttons ? 2 : 1,
+		.layouts = pills ? 2 : 1,
 		.layout = "English (US)",
 	};
 	converse(&conversation, state);
@@ -251,6 +274,7 @@ int app_preview(const struct config *config, const char *notice,
 		.sessions = &sessions,
 		.users = &users,
 		.power = &power,
+		.battery = &battery,
 		.hostname = hostname,
 		.notice = notice,
 	};

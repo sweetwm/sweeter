@@ -130,6 +130,8 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 		ui_draw_power(ui, cr, rect);
 	} else if (part == UI_HOST || part == UI_LAYOUT) {
 		ui_draw_pill(ui, part, cr, rect);
+	} else if (part == UI_STATUS) {
+		ui_draw_status_pill(ui, cr);
 	} else {
 		draw_card(ui, cr, rect, width);
 		if (!ui_draw_card(ui, cr, rect)) {

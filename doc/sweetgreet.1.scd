@@ -24,8 +24,10 @@ sweetgreet - graphical greeter for greetd
 	(Caps Lock on), _info_ or _error_ (a text from greetd), _offline_
 	(no greetd), _menu_ (the session menu open), _users_ (the switcher
 	focused on Other user), _power_ (the power buttons focused, with a
-	sample layout pill) or _confirm_ (shut down waiting for its second
-	press). Default _idle_.
+	sample layout pill), _confirm_ (shut down waiting for its second
+	press), or a sample battery beside a sample layout pill: _charging_,
+	_low_ or _full_. Other states show the machine's own battery. Default
+	_idle_.
 
 *--check* [_options_]
 

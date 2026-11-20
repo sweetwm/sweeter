@@ -119,6 +119,12 @@ reveal_toggle = true
 # background covers them all
 main = ""
 
+[status]
+# The battery's level in the top right corner, on a machine with one: the
+# level bar turns the warning colour at 20 % and the error colour at 10 %
+# on battery power, and a bolt shows while plugged in
+battery = true
+
 [theme]
 # Pango font descriptions: families, then optional style words
 font = "Inter, sans-serif"
@@ -132,5 +138,6 @@ border = "#ffffff14"
 field = "#1f2229"
 accent = "#7aa2f7"
 accent2 = "#9d8cf5"
+ok = "#9ece6a"
 warning = "#e0af68"
 error = "#f7768e"

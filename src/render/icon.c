@@ -182,3 +182,39 @@ void icon_keyboard(cairo_t *cr, double x, double y, double size) {
 	cairo_line_to(cr, 16, 14);
 	end(cr);
 }
+
+// <rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/>
+void icon_battery(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.8);
+	rounded(cr, 2, 7, 17, 10, 2.5);
+	cairo_move_to(cr, 22, 11);
+	cairo_line_to(cr, 22, 13);
+	end(cr);
+}
+
+// <rect x="4.5" y="9.5" width="10" height="5" rx="1"/>, 12 wide when full
+// and never too thin to show its colour
+void icon_battery_level(
+	cairo_t *cr, double x, double y, double size, double level) {
+	if (level <= 0) {
+		return;
+	}
+	begin(cr, x, y, size, 0);
+	rounded(cr, 4.5, 9.5, fmax(12 * fmin(level, 1), 2), 5, 1);
+	cairo_fill(cr);
+	cairo_restore(cr);
+}
+
+// filled, centred in the battery's body and clear of its outline
+void icon_bolt(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 0);
+	cairo_move_to(cr, 12.4, 8.4);
+	cairo_line_to(cr, 7, 12.9);
+	cairo_line_to(cr, 10.5, 12.9);
+	cairo_line_to(cr, 8.6, 15.6);
+	cairo_line_to(cr, 14, 11.1);
+	cairo_line_to(cr, 10.5, 11.1);
+	cairo_close_path(cr);
+	cairo_fill(cr);
+	cairo_restore(cr);
+}

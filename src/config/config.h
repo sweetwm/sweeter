@@ -127,6 +127,10 @@ struct config {
 		char main[CONFIG_STRING_SIZE];
 	} output;
 	struct {
+		// the battery's level in the status pill, where there is one
+		bool battery;
+	} status;
+	struct {
 		// Pango font descriptions, such as "Inter, sans-serif Light"
 		char font[CONFIG_STRING_SIZE];
 		char clock_font[CONFIG_STRING_SIZE];
@@ -138,6 +142,8 @@ struct config {
 		struct color field;
 		struct color accent;
 		struct color accent2;
+		// a battery's level
+		struct color ok;
 		struct color warning;
 		struct color error;
 	} theme;

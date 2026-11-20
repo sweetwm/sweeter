@@ -105,6 +105,7 @@ sweetgreet = executable(
 	'src/input/keyboard.c',
 	'src/input/secret.c',
 	'src/log.c',
+	'src/power/lid.c',
 	'src/power/power.c',
 	'src/render/icon.c',
 	'src/render/text.c',

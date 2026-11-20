@@ -132,7 +132,8 @@ line.
 	When the greeter's window covers several outputs, as *cage*(1) gives
 	it, the output that shows the clock, the card and the corners, by
 	connector name such as _HDMI-A-1_. Each output gets its own fitted
-	background.
+	background. While a laptop's lid is closed, its own panel (_eDP-\*_ or
+	_LVDS-\*_) is passed over for any other output.
 	Empty, or a name not found, picks the largest output, then the
 	leftmost. A compositor that puts the window on one output decides
 	itself. Default _""_.

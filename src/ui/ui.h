@@ -128,8 +128,10 @@ struct ui_output {
 	const char *name;
 };
 
+// with the lid closed, an eDP or LVDS panel goes last
 size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
-	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area);
+	bool lid_closed, int32_t width, int32_t height, uint32_t scale,
+	struct ui_rect *area);
 
 size_t ui_tiles(const struct ui_output *outputs, size_t count, int32_t width,
 	int32_t height, uint32_t scale, struct ui_rect *tiles);

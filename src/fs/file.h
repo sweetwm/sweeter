@@ -23,6 +23,9 @@ enum file_result file_read_open(int fd, const struct stat *info, char **data,
 enum file_result file_read(const char *path, size_t max, char **data,
 	size_t *length, char *error, size_t error_size);
 
+enum file_result file_read_small(const char *path, char *buffer, size_t size,
+	size_t *length, char *error, size_t error_size);
+
 // every byte, through short writes and EINTR; errno tells why not
 bool file_write_all(int fd, const void *data, size_t length);
 

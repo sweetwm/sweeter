@@ -77,9 +77,13 @@ static void want_background(struct window *window, uint32_t scale) {
 	}
 	struct frost_card frost;
 	ui_frost_card(&card, scale, &frost);
+	struct ui_rect tiles[OUTPUTS_MAX];
+	size_t count = outputs_tiles(window->outputs, window->shown_width,
+		window->shown_height, scale, tiles);
 	backdrops_want(&window->backdrops, window->display, content->config,
 		content->worker, scale_physical(scale, window->shown_width),
-		scale_physical(scale, window->shown_height), scale, &frost);
+		scale_physical(scale, window->shown_height), scale, tiles,
+		count, &frost);
 }
 
 // a new panel position takes effect with the window's next commit

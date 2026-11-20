@@ -1,5 +1,6 @@
 #include "background/job.h"
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -97,41 +98,62 @@ static double now_ms(void) {
 	return (double)now.tv_sec * 1e3 + (double)now.tv_nsec / 1e6;
 }
 
-// the image is opened once, so its key and its pixels come from one file
-static bool open_image(const struct config *config, int *fd, struct stat *file,
+// the image is opened once, so its key and its pixels come from one file,
+// and read once for every tile that draws it
+struct source {
+	int fd;
+	struct stat file;
+	char *data;
+	size_t length;
+};
+
+static bool open_image(const struct config *config, struct source *source,
 	char *error, size_t error_size) {
 	const char *path = config->background.image.path;
 	if (!path[0]) {
 		snprintf(error, error_size, "background.image.path is empty");
 		return false;
 	}
-	enum file_result result =
-		file_open(path, IMAGE_FILE_MAX, fd, file, error, error_size);
+	enum file_result result = file_open(path, IMAGE_FILE_MAX, &source->fd,
+		&source->file, error, error_size);
 	if (result == FILE_MISSING) {
 		snprintf(error, error_size, "no such file");
 	}
 	return result == FILE_OK;
 }
 
-// fd is the open image, or -1 for a generated background
-static bool draw(const struct config *config, uint32_t scale, int fd,
-	const struct stat *file, cairo_surface_t *target, char *error,
+static bool open_source(const struct config *config, struct source *source,
+	char *error, size_t error_size) {
+	*source = (struct source){.fd = -1};
+	return config->background.mode != BACKGROUND_IMAGE ||
+	       open_image(config, source, error, error_size);
+}
+
+static void close_source(struct source *source) {
+	if (source->fd >= 0) {
+		close(source->fd);
+	}
+	free(source->data);
+}
+
+// fd is -1 for a generated background
+static bool draw(const struct config *config, uint32_t scale,
+	struct source *source, cairo_surface_t *target, char *error,
 	size_t error_size) {
-	if (fd < 0) {
+	if (source->fd < 0) {
 		if (!background_draw(config, target)) {
 			snprintf(error, error_size, "failed to draw it");
 			return false;
 		}
 		return true;
 	}
-	char *data = NULL;
-	size_t length = 0;
-	bool ok = file_read_open(fd, file, &data, &length, error, error_size) ==
-			  FILE_OK &&
-		  wallpaper_draw((const unsigned char *)data, length, config,
-			  scale, target, error, error_size);
-	free(data);
-	return ok;
+	if (!source->data &&
+		file_read_open(source->fd, &source->file, &source->data,
+			&source->length, error, error_size) != FILE_OK) {
+		return false;
+	}
+	return wallpaper_draw((const unsigned char *)source->data,
+		source->length, config, scale, target, error, error_size);
 }
 
 // a solid colour draws faster than any read
@@ -139,97 +161,153 @@ static bool cacheable(const struct config *config) {
 	return config->background.mode != BACKGROUND_SOLID;
 }
 
-static void save(struct background_job *job, int dir) {
-	char error[BACKGROUND_ERROR_SIZE];
-	if (!cache_write(dir, &job->key, &job->image, error, sizeof error)) {
-		snprintf(job->error, sizeof job->error, "%s", error);
+static struct cache_image tile_image(
+	const struct cache_image *image, const struct background_tile *tile) {
+	return (struct cache_image){
+		.pixels = (unsigned char *)image->pixels +
+			  (size_t)tile->y * (size_t)image->stride +
+			  (size_t)tile->x * 4,
+		.width = tile->width,
+		.height = tile->height,
+		.stride = image->stride,
+	};
+}
+
+static void copy_tile(
+	const struct cache_image *from, const struct cache_image *to) {
+	for (int32_t y = 0; y < to->height; y++) {
+		memcpy((unsigned char *)to->pixels + (size_t)y * to->stride,
+			(const unsigned char *)from->pixels +
+				(size_t)y * from->stride,
+			(size_t)to->width * 4);
 	}
 }
 
-static enum background_result load(
-	struct background_job *job, int fd, const struct stat *file) {
-	const struct config *config = job->config;
-	cairo_surface_t *surface = cairo_image_surface_create_for_data(
-		job->image.pixels, CAIRO_FORMAT_RGB24, job->image.width,
-		job->image.height, job->image.stride);
-	enum background_result result = BACKGROUND_FAILED;
-	int dir = -1;
+static enum background_result load_tile(struct background_job *job, int dir,
+	struct source *source, const struct cache_image *tile) {
+	struct cache_key key;
 	enum cache_result cached = CACHE_FAILED;
-	if (cacheable(config)) {
-		background_key(config, job->image.width, job->image.height,
-			job->scale, fd >= 0 ? file : NULL, &job->key);
-		dir = cache_open(
-			config->state.dir, job->error, sizeof job->error);
-	}
 	if (dir >= 0) {
-		cached = cache_read(dir, &job->key, &job->image, job->error,
-			sizeof job->error);
+		background_key(job->config, tile->width, tile->height,
+			job->scale, source->fd >= 0 ? &source->file : NULL,
+			&key);
+		cached = cache_read(
+			dir, &key, tile, job->error, sizeof job->error);
 	}
 	if (cached == CACHE_HIT) {
-		result = BACKGROUND_CACHED;
-		cairo_surface_mark_dirty(surface);
-	} else if (draw(config, job->scale, fd, file, surface, job->error,
-			   sizeof job->error)) {
-		result = BACKGROUND_DRAWN;
-		// saved before the shadows go onto the pixels
-		if (dir >= 0 && cached != CACHE_FAILED) {
-			save(job, dir);
+		return BACKGROUND_CACHED;
+	}
+	cairo_surface_t *surface = cairo_image_surface_create_for_data(
+		tile->pixels, CAIRO_FORMAT_RGB24, tile->width, tile->height,
+		tile->stride);
+	bool drawn = draw(job->config, job->scale, source, surface, job->error,
+		sizeof job->error);
+	cairo_surface_destroy(surface);
+	if (!drawn) {
+		return BACKGROUND_FAILED;
+	}
+	// saved before the shadows go onto the pixels
+	char error[BACKGROUND_ERROR_SIZE];
+	if (cached != CACHE_FAILED &&
+		!cache_write(dir, &key, tile, error, sizeof error)) {
+		snprintf(job->error, sizeof job->error, "%s", error);
+	}
+	return BACKGROUND_DRAWN;
+}
+
+// the first earlier tile of the same size, else index itself
+static size_t twin_of(const struct background_job *job, size_t index) {
+	const struct background_tile *tile = &job->tiles[index];
+	for (size_t i = 0; i < index; i++) {
+		if (job->tiles[i].width == tile->width &&
+			job->tiles[i].height == tile->height) {
+			return i;
 		}
+	}
+	return index;
+}
+
+static enum background_result load_tiles(
+	struct background_job *job, struct source *source) {
+	int dir = -1;
+	if (cacheable(job->config)) {
+		dir = cache_open(
+			job->config->state.dir, job->error, sizeof job->error);
+	}
+	enum background_result result = BACKGROUND_CACHED;
+	for (size_t i = 0; i < job->tile_count && result != BACKGROUND_FAILED;
+		i++) {
+		struct cache_image tile =
+			tile_image(&job->image, &job->tiles[i]);
+		size_t twin = twin_of(job, i);
+		if (twin < i) {
+			struct cache_image from =
+				tile_image(&job->image, &job->tiles[twin]);
+			copy_tile(&from, &tile);
+			continue;
+		}
+		enum background_result loaded =
+			load_tile(job, dir, source, &tile);
+		result = loaded == BACKGROUND_CACHED ? result : loaded;
 	}
 	if (dir >= 0) {
 		close(dir);
 	}
-	// the background stands without them
-	if (result != BACKGROUND_FAILED &&
-		!frost_apply(surface, &job->card, &job->frost)) {
-		snprintf(job->error, sizeof job->error,
-			"out of memory for the card's frost");
-	}
-	cairo_surface_destroy(surface);
 	return result;
 }
 
 static void run(struct worker_job *base) {
 	struct background_job *job = (struct background_job *)base;
 	double start = now_ms();
-	int fd = -1;
-	struct stat file = {0};
-	if (job->config->background.mode != BACKGROUND_IMAGE ||
-		open_image(job->config, &fd, &file, job->error,
-			sizeof job->error)) {
-		job->result = load(job, fd, &file);
+	struct source source;
+	if (open_source(job->config, &source, job->error, sizeof job->error)) {
+		job->result = load_tiles(job, &source);
 	}
-	if (fd >= 0) {
-		close(fd);
+	close_source(&source);
+	cairo_surface_t *surface = cairo_image_surface_create_for_data(
+		job->image.pixels, CAIRO_FORMAT_RGB24, job->image.width,
+		job->image.height, job->image.stride);
+	// the background stands without them
+	if (job->result != BACKGROUND_FAILED &&
+		!frost_apply(surface, &job->card, &job->frost)) {
+		snprintf(job->error, sizeof job->error,
+			"out of memory for the card's frost");
 	}
+	cairo_surface_destroy(surface);
 	job->elapsed_ms = now_ms() - start;
 }
 
 void background_job_init(struct background_job *job,
 	const struct config *config, const struct cache_image *image,
-	uint32_t scale, const struct frost_card *card) {
+	const struct background_tile *tiles, size_t tile_count, uint32_t scale,
+	const struct frost_card *card) {
+	assert(tile_count > 0 && tile_count <= BACKGROUND_TILES_MAX);
 	*job = (struct background_job){
 		.base = {.run = run},
 		.config = config,
 		.scale = scale,
 		.image = *image,
+		.tile_count = tile_count,
 		.card = *card,
 		.result = BACKGROUND_FAILED,
 	};
+	for (size_t i = 0; i < tile_count; i++) {
+		const struct background_tile *t = &tiles[i];
+		assert(t->x >= 0 && t->y >= 0 && t->width > 0 &&
+			t->height > 0 && t->x <= image->width - t->width &&
+			t->y <= image->height - t->height);
+		job->tiles[i] = *t;
+	}
 }
 
 bool background_paint(const struct config *config, uint32_t scale,
 	const struct frost_card *card, cairo_surface_t *target,
 	struct frost *frost, char *error, size_t error_size) {
 	*frost = (struct frost){0};
-	int fd = -1;
-	struct stat file = {0};
-	bool ok = (config->background.mode != BACKGROUND_IMAGE ||
-			  open_image(config, &fd, &file, error, error_size)) &&
-		  draw(config, scale, fd, &file, target, error, error_size);
-	if (fd >= 0) {
-		close(fd);
-	}
+	struct source source;
+	bool ok = open_source(config, &source, error, error_size) &&
+		  draw(config, scale, &source, target, error, error_size);
+	close_source(&source);
 	if (ok && !frost_apply(target, card, frost)) {
 		snprintf(error, error_size, "out of memory for the frost");
 		ok = false;

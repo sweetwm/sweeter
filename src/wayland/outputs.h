@@ -50,6 +50,9 @@ void outputs_enter(
 const char *outputs_area(const struct outputs *outputs, const char *main,
 	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area);
 
+size_t outputs_tiles(const struct outputs *outputs, int32_t width,
+	int32_t height, uint32_t scale, struct ui_rect tiles[OUTPUTS_MAX]);
+
 void outputs_destroy(struct outputs *outputs);
 
 #endif

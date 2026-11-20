@@ -30,26 +30,17 @@ enum conversation_state {
 struct conversation {
 	struct greetd_socket socket;
 	enum conversation_state state;
-	// the prompt being answered, visible or secret, and its text as one
-	// plain line without the trailing colon
 	enum greetd_reply_type prompt;
 	char prompt_text[CONVERSATION_TEXT_SIZE];
 	char note[CONVERSATION_TEXT_SIZE];
 	bool note_error;
-	// why nobody can log in, NULL while connected or not yet tried
 	const char *offline;
-	// empty while the field asks for it
 	char user[LOGIN_NAME_MAX];
 	size_t user_length;
-	// Escape forgets a typed login and keeps a configured one
 	bool user_typed;
-	// Escape came, and the conversation cancels at the next chance
 	bool escaped;
-	// the cancel in flight starts over at the first prompt
 	bool again;
-	// greetd refused an answer; the caller takes it to show the failure
 	bool refused;
-	// the chosen one starts once authenticated
 	const struct sessions *sessions;
 };
 
@@ -71,15 +62,14 @@ void conversation_ready(struct conversation *conversation, short revents);
 bool conversation_submit(
 	struct conversation *conversation, const struct secret *text);
 
-// true when the Escape cancels the conversation rather than clearing the
-// field
+bool conversation_switch(
+	struct conversation *conversation, const char *login, size_t length);
+
 bool conversation_escape(struct conversation *conversation);
 
 // an answer is with greetd, so the field must not change
 bool conversation_checking(const struct conversation *conversation);
 
-// the field asks for something that is not secret: the login or a visible
-// prompt
 bool conversation_visible(const struct conversation *conversation);
 
 #endif

@@ -23,4 +23,7 @@ void icon_session(cairo_t *cr, double x, double y, double size);
 // a chevron pointing down, or up while what it opens is open
 void icon_chevron(cairo_t *cr, double x, double y, double size, bool up);
 
+// the switcher's Other user
+void icon_plus(cairo_t *cr, double x, double y, double size);
+
 #endif

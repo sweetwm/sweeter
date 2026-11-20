@@ -18,6 +18,8 @@ enum key_action {
 	KEY_PREVIOUS,
 	KEY_UP,
 	KEY_DOWN,
+	KEY_LEFT,
+	KEY_RIGHT,
 };
 
 enum { KEY_TEXT_SIZE = 64 };

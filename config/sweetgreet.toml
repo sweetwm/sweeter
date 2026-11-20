@@ -73,8 +73,11 @@ enabled = true
 format = "%A, %B %-d"
 
 [accounts]
-# The login asked for at start; empty means the login name is typed first
+# The login shown at start when none is remembered; empty means the first
+# user in the switcher, or, with none, the login name is typed first
 default = ""
+# Logins left out of the user switcher; they can still log in as Other user
+hide = []
 # Pictures named after each login, a PNG, tried after
 # /var/lib/AccountsService/icons/<login>; empty for none. An absolute path
 # the greeter user can read; without a picture the card shows initials
@@ -91,7 +94,8 @@ command = ""
 
 [state]
 # The greeter user's own directory; the background cache goes in cache/
-# inside it. Empty for no cache
+# inside it, the last login and each login's last session in state. Empty
+# for no cache and nothing remembered
 dir = "/var/cache/sweetgreet"
 
 [input]

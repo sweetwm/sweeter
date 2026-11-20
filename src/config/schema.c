@@ -134,6 +134,7 @@ static const struct config_key keys[] = {
 	KEY("date.enabled", CONFIG_BOOL, date.enabled),
 	KEY("date.format", CONFIG_STRING, date.format),
 	KEY("accounts.default", CONFIG_STRING, accounts.default_user),
+	KEY("accounts.hide", CONFIG_LIST, accounts.hide),
 	KEY("accounts.avatar_dir", CONFIG_PATH, accounts.avatar_dir),
 	KEY("session.default", CONFIG_STRING, session.default_session),
 	KEY("session.command", CONFIG_COMMAND, session.command),
@@ -201,6 +202,11 @@ void config_blobs_reset(struct config *config, int32_t count) {
 		config->background.layered.blob[i] =
 			i < count ? blob_default : (struct config_blob){0};
 	}
+}
+
+void config_list_reset(struct config *config, const struct config_key *key) {
+	assert(key->type == CONFIG_LIST);
+	memset((char *)config + key->offset, 0, sizeof(struct config_list));
 }
 
 static int hex(char c) {
@@ -297,6 +303,18 @@ static bool parse_command(const char *text, size_t length, char *out) {
 	       parse_text(text, length, out, CONFIG_COMMAND_SIZE);
 }
 
+// each item appends; the walker resets the list first
+static bool parse_item(
+	const char *text, size_t length, struct config_list *list) {
+	if (list->count >= CONFIG_LIST_MAX ||
+		!parse_text(text, length, list->items[list->count],
+			CONFIG_STRING_SIZE)) {
+		return false;
+	}
+	list->count++;
+	return true;
+}
+
 // ~/ means nothing to the greeter user, who has no home
 static bool parse_path(const char *text, size_t length, char *out) {
 	return (length == 0 || text[0] == '/') &&
@@ -306,6 +324,7 @@ static bool parse_path(const char *text, size_t length, char *out) {
 static_assert(CONFIG_STRING_SIZE == 128, "update the string message");
 static_assert(CONFIG_PATH_SIZE == 256, "update the path message");
 static_assert(CONFIG_COMMAND_SIZE == 1024, "update the command message");
+static_assert(CONFIG_LIST_MAX == 16, "update the list message");
 
 static const char *expected(enum config_type type) {
 	switch (type) {
@@ -323,6 +342,9 @@ static const char *expected(enum config_type type) {
 		return "an empty or absolute path of at most 255 bytes of "
 		       "UTF-8 "
 		       "without control characters";
+	case CONFIG_LIST:
+		return "an array of at most 16 strings of at most 127 bytes of "
+		       "UTF-8 without control characters";
 	case CONFIG_INT:
 	case CONFIG_ENUM:
 		break;
@@ -372,6 +394,8 @@ static bool parse(const struct config_key *key, const char *value,
 		return parse_command(value, length, field);
 	case CONFIG_PATH:
 		return parse_path(value, length, field);
+	case CONFIG_LIST:
+		return parse_item(value, length, field);
 	}
 	return false;
 }
@@ -393,10 +417,9 @@ bool config_set(struct config *config, const char *key, size_t key_length,
 			(int)key_length, key);
 		return false;
 	}
-	if (found->stride) {
+	if (found->stride || found->type == CONFIG_LIST) {
 		snprintf(error, error_size,
-			"%s: blobs can only be set in the config file",
-			found->path);
+			"%s: can only be set in the config file", found->path);
 		return false;
 	}
 	return config_key_set(
@@ -429,6 +452,14 @@ static void log_key(const struct config_key *key, const void *field) {
 	case CONFIG_PATH:
 		log_debug("config %s=\"%s\"", key->path, (const char *)field);
 		break;
+	case CONFIG_LIST: {
+		const struct config_list *list = field;
+		for (int32_t i = 0; i < list->count; i++) {
+			log_debug("config %s[%d]=\"%s\"", key->path, i,
+				list->items[i]);
+		}
+		break;
+	}
 	}
 }
 

@@ -102,8 +102,15 @@ line.
 # ACCOUNTS
 
 *accounts.default*
-	The login name asked for at start, so only its prompts remain. Empty
-	means the login name is typed first. Default _""_.
+	The login shown at start when no login is remembered, or the
+	remembered one is no longer in the user switcher. Empty means the first
+	user in the switcher, or, with none, the login name is typed first.
+	Default _""_.
+
+*accounts.hide*
+	Login names left out of the user switcher, as an array of at most 16
+	strings. They can still log in as Other user. Only in the file, not
+	with *--set*. Default _[]_.
 
 *accounts.avatar_dir*
 	A directory of pictures named after each login, tried after
@@ -140,10 +147,12 @@ line.
 # STATE
 
 *state.dir*
-	A directory of the greeter user's own. The background cache goes in
-	_cache/_ inside it, made if missing, with at most four entries. An
-	empty value, or a directory the greeter cannot use, means no cache: the
-	background is drawn each start. Default _"/var/cache/sweetgreet"_.
+	A directory of the greeter user's own, made if missing. The background
+	cache goes in _cache/_ inside it, with at most four entries, and the
+	last login and each login's last session in _state_, mode 0600. An
+	empty value, or a directory the greeter cannot use, means no cache and
+	nothing remembered: the background is drawn each start. Default
+	_"/var/cache/sweetgreet"_.
 
 # THEME
 

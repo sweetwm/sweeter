@@ -10,6 +10,7 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "accounts/users.h"
 #include "greetd/conversation.h"
 #include "input/compose.h"
 #include "input/keyboard.h"
@@ -33,11 +34,13 @@ __attribute__((format(printf, 3, 0))) static void log_xkb(
 }
 
 bool input_init(struct input *input, struct conversation *conversation,
-	const struct field *field, struct sessions *sessions) {
+	const struct field *field, struct sessions *sessions,
+	const struct users *users) {
 	*input = (struct input){
 		.conversation = conversation,
 		.field = field,
 		.sessions = sessions,
+		.users = users,
 		.repeat_fd = -1,
 	};
 	// compositor keymaps arrive compiled, so xkb never reads its include
@@ -167,38 +170,92 @@ static bool menu_key(struct input *input, enum key_action action, bool repeat) {
 	case KEY_TEXT:
 	case KEY_COMPOSED:
 	case KEY_BACKSPACE:
+	case KEY_LEFT:
+	case KEY_RIGHT:
 		break;
 	}
 	input->menu_changed |= input->highlight != old;
 	return input->highlight != old;
 }
 
-// Tab swaps the field and the selector; on the selector Enter and the arrows
-// open the menu, and typing goes back to the field, true when it took the key
-static bool focus_key(struct input *input, enum key_action action) {
-	bool selector = input->focus == INPUT_FOCUS_SESSION;
+size_t input_user_shown(const struct input *input) {
+	return users_find(input->users, input->conversation->user);
+}
+
+static void set_focus(struct input *input, enum input_focus focus) {
+	if (focus == input->focus) {
+		return;
+	}
+	if (focus == INPUT_FOCUS_USERS) {
+		input->user_highlight = input_user_shown(input);
+	}
+	input->users_changed |=
+		focus == INPUT_FOCUS_USERS || input->focus == INPUT_FOCUS_USERS;
+	input->focus = focus;
+	input->changed = true;
+}
+
+// Tab's order, without the selector when there is no session
+static void move_focus(struct input *input, bool back) {
+	enum input_focus focus = input->focus;
+	do {
+		focus = (enum input_focus)(
+			(focus + (back ? INPUT_FOCUSES - 1 : 1)) %
+			INPUT_FOCUSES);
+	} while (focus == INPUT_FOCUS_SESSION && input->sessions->count == 0);
+	set_focus(input, focus);
+}
+
+void input_pick_user(struct input *input, size_t index) {
+	const struct users *users = input->users;
+	const char *login =
+		index < users->count ? users->list[index].login : "";
+	if (conversation_switch(input->conversation, login, strlen(login))) {
+		clear(input);
+	}
+	set_focus(input, INPUT_FOCUS_FIELD);
+}
+
+// true when the highlight moved, so a held arrow repeats
+static bool users_key(
+	struct input *input, enum key_action action, bool repeat) {
+	size_t old = input->user_highlight;
+	if (action == KEY_LEFT || action == KEY_UP) {
+		input->user_highlight -= old > 0;
+	} else if (action == KEY_RIGHT || action == KEY_DOWN) {
+		input->user_highlight += old < input->users->count;
+	} else if (!repeat) {
+		input_pick_user(input, old);
+	}
+	input->users_changed |= input->user_highlight != old;
+	return input->user_highlight != old;
+}
+
+static bool focus_key(struct input *input, enum key_action action, bool repeat,
+	bool *repeats) {
 	if (action == KEY_NEXT || action == KEY_PREVIOUS) {
-		if (selector || input->sessions->count > 0) {
-			input->focus = selector ? INPUT_FOCUS_FIELD
-						: INPUT_FOCUS_SESSION;
-			input->changed = true;
-		}
+		move_focus(input, action == KEY_PREVIOUS);
 		return true;
 	}
-	if (!selector) {
+	if (input->focus == INPUT_FOCUS_FIELD) {
 		return false;
 	}
 	switch (action) {
 	case KEY_SUBMIT:
 	case KEY_UP:
 	case KEY_DOWN:
-		open_menu(input);
+	case KEY_LEFT:
+	case KEY_RIGHT:
+		if (input->focus == INPUT_FOCUS_USERS) {
+			*repeats = users_key(input, action, repeat);
+		} else if (action != KEY_LEFT && action != KEY_RIGHT) {
+			open_menu(input);
+		}
 		return true;
 	case KEY_TEXT:
 	case KEY_COMPOSED:
 	case KEY_BACKSPACE:
-		input->focus = INPUT_FOCUS_FIELD;
-		input->changed = true;
+		set_focus(input, INPUT_FOCUS_FIELD);
 		return false;
 	case KEY_NONE:
 	case KEY_CLEAR:
@@ -243,6 +300,8 @@ static bool field_key(struct input *input, enum key_action action,
 	case KEY_PREVIOUS:
 	case KEY_UP:
 	case KEY_DOWN:
+	case KEY_LEFT:
+	case KEY_RIGHT:
 		break;
 	}
 	input->changed |= changed;
@@ -257,7 +316,7 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 	bool repeats = false;
 	if (input->menu_open) {
 		repeats = menu_key(input, action, repeat);
-	} else if (!focus_key(input, action)) {
+	} else if (!focus_key(input, action, repeat, &repeats)) {
 		repeats = field_key(input, action, text, repeat);
 	}
 	explicit_bzero(text, sizeof text);

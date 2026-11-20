@@ -2,6 +2,7 @@
 #define SWEETGREET_ACCOUNTS_USER_H
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 enum { USER_NAME_SIZE = 256 };
@@ -13,6 +14,9 @@ struct user {
 	// empty while the field asks for it
 	char login[LOGIN_NAME_MAX];
 };
+
+bool user_fill(
+	struct user *user, const char *login, size_t length, const char *gecos);
 
 void user_lookup(struct user *user, const char *login, size_t length);
 

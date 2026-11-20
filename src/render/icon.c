@@ -117,3 +117,13 @@ void icon_chevron(cairo_t *cr, double x, double y, double size, bool up) {
 	cairo_line_to(cr, 18, ends);
 	end(cr);
 }
+
+// <path d="M12 5v14M5 12h14"/>, stroke 2
+void icon_plus(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 2);
+	cairo_move_to(cr, 12, 5);
+	cairo_line_to(cr, 12, 19);
+	cairo_move_to(cr, 5, 12);
+	cairo_line_to(cr, 19, 12);
+	end(cr);
+}

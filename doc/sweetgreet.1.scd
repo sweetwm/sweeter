@@ -22,7 +22,8 @@ sweetgreet - graphical greeter for greetd
 	What the card shows in *--preview*: _idle_, _typing_, _revealed_,
 	_visible_ (a visible prompt answered), _checking_, _failed_, _caps_
 	(Caps Lock on), _info_ or _error_ (a text from greetd), _offline_
-	(no greetd), or _menu_ (the session menu open). Default _idle_.
+	(no greetd), _menu_ (the session menu open) or _users_ (the switcher
+	focused on Other user). Default _idle_.
 
 *--check* [_options_]
 
@@ -34,7 +35,9 @@ Wayland compositor, for example _cage -s -- sweetgreet_.
 It shows the clock and the date over the background, and a frosted card with
 the user's picture, full name and login name, the field, the session
 selector and one status line.
-When *accounts.default* is empty, the field first asks for the login name.
+The login shown at start is the last one that logged in, else
+*accounts.default*, else the first user in the switcher. With none of them,
+or after choosing Other user, the field first asks for the login name.
 Then each prompt greetd sends shows in the field and takes the next answer
 and Enter, or a click on the arrow button. A hidden answer shows as dots; the
 eye shows it as typed. Escape at a prompt cancels it and starts over, and
@@ -58,11 +61,27 @@ session shown first. When no file is found, *session.command* is the one
 session, started with only *XDG_SESSION_TYPE*, and the status line says
 so.
 
+# USERS
+
+The switcher in the bottom left corner offers the users of the passwd
+database whose uid is within *UID_MIN* and *UID_MAX* of _/etc/login.defs_
+(1000 to 60000 when it does not say) and whose shell is not _nologin_ or
+_false_, without those in *accounts.hide*, sorted by login name. At most 8
+are shown; the others can log in as Other user. Each shows its full name's
+first letter, and the one on the card has the accent ring. Choosing a user
+cancels a login in progress.
+
+After greetd accepts a session, the login and the chosen session are
+remembered in *state.dir*, if the login is one the switcher offers. Each
+user comes back with their own last session, or *session.default* when it
+is gone.
+
 # KEYBOARD
 
-Tab and Shift+Tab move between the field and the session selector. On the
-selector, Enter or an arrow key opens the menu, and typing goes back to the
-field. In the menu the arrow keys move, Enter picks a session, and Escape or
+Tab and Shift+Tab move between the field, the session selector and the
+user switcher. On the selector, Enter or an arrow key opens the menu, and
+typing goes back to the field. On the switcher, the arrow keys move, Enter
+chooses, and typing goes back to the field. In the menu the arrow keys move, Enter picks a session, and Escape or
 Tab closes it. Escape otherwise cancels a prompt, as above, or clears the
 field.
 
@@ -112,8 +131,9 @@ logged and ignored; it never stops the greeter from starting.
 
 *--check*
 	Report problems with the configuration, the flags, *GREETD_SOCK*,
-	*accounts.avatar_dir*, *state.dir*, the background image and the
-	sessions, and list the sessions found, then exit. Exits 1 if the
+	*accounts.avatar_dir*, *state.dir*, the background image, the
+	sessions, the users and the remembered state, and list the sessions and
+	users found, then exit. Exits 1 if the
 	configuration file or a flag was refused, if *GREETD_SOCK* is set but is
 	not a socket, if *accounts.avatar_dir* or *state.dir* is set but is not
 	a directory, if the _image_ background is missing, unreadable, too
@@ -160,6 +180,12 @@ global, or *--check* found a problem.
 
 _/etc/sweetgreet/config.toml_
 	The configuration file; see *sweetgreet*(5).
+
+*state.dir*/_state_
+	The last login and each login's last session.
+
+_/etc/login.defs_
+	*UID_MIN* and *UID_MAX* for the user switcher.
 
 # SEE ALSO
 

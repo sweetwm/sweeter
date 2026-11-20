@@ -92,3 +92,19 @@ enum file_result file_read(const char *path, size_t max, char **data,
 	}
 	return result;
 }
+
+bool file_write_all(int fd, const void *data, size_t length) {
+	const unsigned char *bytes = data;
+	size_t total = 0;
+	while (total < length) {
+		ssize_t n = write(fd, bytes + total, length - total);
+		if (n < 0 && errno == EINTR) {
+			continue;
+		}
+		if (n < 0) {
+			return false;
+		}
+		total += (size_t)n;
+	}
+	return true;
+}

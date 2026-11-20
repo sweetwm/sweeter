@@ -108,6 +108,8 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 		draw_clock(ui, cr, width);
 	} else if (part == UI_MENU) {
 		ui_draw_menu(ui, cr, rect);
+	} else if (part == UI_USERS) {
+		ui_draw_users(ui, cr, rect);
 	} else {
 		draw_card(ui, cr, rect, width);
 		if (!ui_draw_card(ui, cr, rect)) {

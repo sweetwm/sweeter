@@ -56,6 +56,11 @@ static void set_fonts(struct ui *ui) {
 	text_set_font(ui->menu_tile, font, t->tile_text * s, t->tile_size * s);
 	text_set_weight(ui->menu_tile, PANGO_WEIGHT_BOLD);
 	text_set_font(ui->menu_tag, font, t->tag_size * s, menu);
+	text_set_font(ui->user_initial, font, t->users_initial_size * s,
+		t->users_item * s);
+	text_set_weight(ui->user_initial, PANGO_WEIGHT_SEMIBOLD);
+	text_set_font(ui->user_label, font, t->users_label_size * s,
+		t->users_label_room * s);
 }
 
 struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
@@ -80,10 +85,13 @@ struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
 		.menu_item = text_layout_create(),
 		.menu_tile = text_layout_create(),
 		.menu_tag = text_layout_create(),
+		.user_initial = text_layout_create(),
+		.user_label = text_layout_create(),
 	};
 	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
 		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
-		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag};
+		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag,
+		ui->user_initial, ui->user_label};
 	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
 		if (!layouts[i]) {
 			log_error("failed to create the UI's text layouts");
@@ -110,7 +118,8 @@ void ui_destroy(struct ui *ui) {
 	}
 	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
 		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
-		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag};
+		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag,
+		ui->user_initial, ui->user_label};
 	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
 		if (layouts[i]) {
 			g_object_unref(layouts[i]);

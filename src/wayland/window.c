@@ -6,6 +6,7 @@
 #include "log.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/buffer.h"
+#include "wayland/outputs.h"
 #include "wayland/scale.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -49,16 +50,16 @@ static const struct wp_fractional_scale_v1_listener fractional_listener = {
 
 static void surface_enter(
 	void *data, struct wl_surface *surface, struct wl_output *output) {
-	(void)data;
 	(void)surface;
-	(void)output;
+	struct window *window = data;
+	outputs_enter(window->outputs, output, true);
 }
 
 static void surface_leave(
 	void *data, struct wl_surface *surface, struct wl_output *output) {
-	(void)data;
 	(void)surface;
-	(void)output;
+	struct window *window = data;
+	outputs_enter(window->outputs, output, false);
 }
 
 static void surface_buffer_scale(
@@ -158,9 +159,13 @@ static bool add_fractional(
 	return true;
 }
 
-bool window_create(struct window *window, const struct display *display,
-	struct color color) {
-	*window = (struct window){.display = display, .buffer_scale = 1};
+bool window_create(
+	struct window *window, struct display *display, struct color color) {
+	*window = (struct window){
+		.display = display,
+		.outputs = &display->outputs,
+		.buffer_scale = 1,
+	};
 	backdrops_init(&window->backdrops);
 	window->solid = buffer_solid(display->shm, color);
 	if (!window->solid) {

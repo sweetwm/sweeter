@@ -148,6 +148,9 @@ logged and ignored; it never stops the greeter from starting.
 *--session* _NAME_
 	Same as *--set session.default=*_NAME_.
 
+*--output* _NAME_
+	Same as *--set output.main=*_NAME_.
+
 *--check*
 	Report problems with the configuration, the flags, *GREETD_SOCK*,
 	*accounts.avatar_dir*, *state.dir*, the background image, the

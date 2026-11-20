@@ -15,6 +15,8 @@ struct worker_job;
 // the fullscreen toplevel, the background it shows and the UI parts on it
 struct window {
 	const struct display *display;
+	// the display's, told which outputs the window is on
+	struct outputs *outputs;
 	struct wl_surface *surface;
 	struct wp_viewport *viewport;
 	struct wp_fractional_scale_v1 *fractional;
@@ -43,14 +45,18 @@ struct window {
 	struct panel *panels[UI_PARTS];
 	// the size or scale changed since the panels were placed
 	bool relayout;
+	// the outputs' generation the panels were placed for
+	uint32_t outputs_seen;
+	// where the parts go, logical pixels on the window
+	struct ui_rect area;
 	// a failed UI waits for a new size or scale
 	bool ui_failed;
 	struct backdrops backdrops;
 };
 
 // asks for fullscreen and commits with no buffer
-bool window_create(struct window *window, const struct display *display,
-	struct color color);
+bool window_create(
+	struct window *window, struct display *display, struct color color);
 
 // acks the latest configure and commits its size; true when it committed
 bool window_render(struct window *window);

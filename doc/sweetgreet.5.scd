@@ -126,6 +126,16 @@ line.
 	starts hidden for each answer. Shown text passes through the font
 	renderer, which keeps copies the greeter cannot wipe. Default _true_.
 
+# OUTPUT
+
+*output.main*
+	When the greeter's window covers several outputs, as *cage*(1) gives
+	it, the output that shows the clock, the card and the corners, by
+	connector name such as _HDMI-A-1_; the background covers all of them.
+	Empty, or a name not found, picks the largest output, then the
+	leftmost. A compositor that puts the window on one output decides
+	itself. Default _""_.
+
 # SESSION
 
 *session.default*

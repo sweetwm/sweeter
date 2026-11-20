@@ -112,6 +112,13 @@ dir = "/var/cache/sweetgreet"
 # through the font renderer, which keeps copies the greeter cannot wipe
 reveal_toggle = true
 
+[output]
+# The output that shows the clock and the card when the window covers
+# several, as cage's does: a connector name such as "HDMI-A-1". Empty, or
+# a name not found, picks the largest output, then the leftmost. The
+# background covers them all
+main = ""
+
 [theme]
 # Pango font descriptions: families, then optional style words
 font = "Inter, sans-serif"

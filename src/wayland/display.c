@@ -10,6 +10,7 @@
 #include "log.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/seat.h"
+#include "xdg-output-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 // highest versions whose requests and events this code handles
@@ -96,6 +97,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 		display->cursor_shape = bind(registry, name,
 			&wp_cursor_shape_manager_v1_interface, version,
 			CURSOR_SHAPE_VERSION);
+	} else if (!display->outputs.manager &&
+		   is(interface, &zxdg_output_manager_v1_interface)) {
+		outputs_add_manager(&display->outputs, registry, name, version);
+	} else if (is(interface, &wl_output_interface)) {
+		outputs_add(&display->outputs, registry, name, version);
 	} else if (is(interface, &wl_seat_interface)) {
 		add_seat(display, name, version);
 	}
@@ -105,6 +111,9 @@ static void registry_global_remove(
 	void *data, struct wl_registry *registry, uint32_t name) {
 	(void)registry;
 	struct display *display = data;
+	if (outputs_remove(&display->outputs, name)) {
+		return;
+	}
 	struct seat *seat = NULL;
 	wl_list_for_each(seat, &display->seats, link) {
 		if (seat->global == name) {
@@ -176,6 +185,11 @@ bool display_connect(struct display *display, struct input *input) {
 			 "its shape",
 			wp_cursor_shape_manager_v1_interface.name);
 	}
+	if (!display->outputs.manager) {
+		log_info("the compositor does not offer %s; the UI uses the "
+			 "whole window",
+			zxdg_output_manager_v1_interface.name);
+	}
 	return true;
 }
 
@@ -204,6 +218,7 @@ void display_disconnect(struct display *display) {
 		wl_list_remove(&seat->link);
 		seat_destroy(seat);
 	}
+	outputs_destroy(&display->outputs);
 	if (display->cursor_shape) {
 		wp_cursor_shape_manager_v1_destroy(display->cursor_shape);
 	}

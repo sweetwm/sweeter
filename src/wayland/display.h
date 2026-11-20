@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <wayland-util.h>
 
+#include "wayland/outputs.h"
+
 struct input;
 struct window;
 
@@ -20,6 +22,8 @@ struct display {
 	// optional; the compositor's cursor stays without it
 	struct wp_cursor_shape_manager_v1 *cursor_shape;
 	struct wl_list seats;
+	// where the window lies, for a window that spans several
+	struct outputs outputs;
 	// every seat's keyboard types into it, and its pointer presses there
 	struct input *input;
 	// what a pointer is over, set once the window exists

@@ -147,6 +147,7 @@ static const struct config_key keys[] = {
 	KEY("power.shutdown", CONFIG_COMMAND, power.shutdown),
 	KEY("state.dir", CONFIG_PATH, state.dir),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
+	KEY("output.main", CONFIG_STRING, output.main),
 	KEY("theme.font", CONFIG_STRING, theme.font),
 	KEY("theme.clock_font", CONFIG_STRING, theme.clock_font),
 	KEY("theme.text", CONFIG_COLOR, theme.text),

@@ -41,6 +41,7 @@ struct conversation {
 	bool user_typed;
 	bool escaped;
 	bool refused;
+	unsigned answers;
 	// the field's text, held for the first secret prompt and wiped there
 	struct secret *answer;
 	const struct sessions *sessions;

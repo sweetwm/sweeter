@@ -1,7 +1,9 @@
 #include <wayland-client.h>
 
+#include "config/config.h"
 #include "log.h"
 #include "ui/ui.h"
+#include "wayland/outputs.h"
 #include "wayland/panel.h"
 #include "wayland/scale.h"
 #include "wayland/window.h"
@@ -34,12 +36,43 @@ static bool create_ui(struct window *window, const struct ui_content *content) {
 	return true;
 }
 
+// parts are placed on the area, then moved onto the window with it
+static bool place_part(const struct window *window, enum ui_part part,
+	uint32_t scale, struct ui_rect *rect) {
+	const struct ui_rect *area = &window->area;
+	if (!ui_place(window->ui->content, part, area->width, area->height,
+		    scale, rect)) {
+		return false;
+	}
+	rect->x += area->x;
+	rect->y += area->y;
+	return true;
+}
+
+// one output of a window over several, such as cage's on two monitors
+static void set_area(struct window *window, uint32_t scale) {
+	struct ui_rect area;
+	const char *output = outputs_area(window->outputs,
+		window->ui->content->config->output.main, window->shown_width,
+		window->shown_height, scale, &area);
+	window->outputs_seen = window->outputs->generation;
+	if (area.x == window->area.x && area.y == window->area.y &&
+		area.width == window->area.width &&
+		area.height == window->area.height) {
+		return;
+	}
+	window->area = area;
+	if (output) {
+		log_info("the UI is on output %s, %dx%d at %d,%d", output,
+			area.width, area.height, area.x, area.y);
+	}
+}
+
 // the card's place decides where its frost and shadows go
 static void want_background(struct window *window, uint32_t scale) {
 	const struct ui_content *content = window->ui->content;
 	struct ui_rect card;
-	if (!ui_place(content, UI_CARD, window->shown_width,
-		    window->shown_height, scale, &card)) {
+	if (!place_part(window, UI_CARD, scale, &card)) {
 		return;
 	}
 	struct frost_card frost;
@@ -53,6 +86,7 @@ static void want_background(struct window *window, uint32_t scale) {
 static bool place(struct window *window) {
 	uint32_t scale = window_scale(window);
 	ui_set_scale(window->ui, scale);
+	set_area(window, scale);
 	bool moved = false;
 	for (int i = 0; i < UI_PARTS; i++) {
 		struct panel *panel = window->panels[i];
@@ -60,9 +94,7 @@ static bool place(struct window *window) {
 		if (!panel) {
 			continue;
 		}
-		if (!ui_place(window->ui->content, (enum ui_part)i,
-			    window->shown_width, window->shown_height, scale,
-			    &rect)) {
+		if (!place_part(window, (enum ui_part)i, scale, &rect)) {
 			panel_hide(panel);
 		} else if (!panel_place(panel, &rect, scale, &moved)) {
 			return false;
@@ -78,8 +110,9 @@ static bool place(struct window *window) {
 
 static bool render_parts(
 	struct window *window, const struct ui_content *content, bool *ok) {
-	*ok = (window->ui || create_ui(window, content)) &&
-	      (!window->relayout || place(window));
+	*ok = window->ui || create_ui(window, content);
+	window->relayout |= window->outputs->generation != window->outputs_seen;
+	*ok = *ok && (!window->relayout || place(window));
 	bool committed = false;
 	for (int i = 0; *ok && i < UI_PARTS; i++) {
 		if (!window->panels[i]) {

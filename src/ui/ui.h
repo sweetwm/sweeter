@@ -122,6 +122,15 @@ struct ui {
 	char dots[UI_DOTS_MAX * 3 + 1];
 };
 
+// one output's place in the compositor's space, in logical pixels
+struct ui_output {
+	struct ui_rect rect;
+	const char *name;
+};
+
+size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
+	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area);
+
 // starts the clock when a line of it shows; logs failures
 void ui_content_start(struct ui_content *content, struct clock *clock);
 
@@ -140,13 +149,9 @@ void ui_set_scale(struct ui *ui, uint32_t scale);
 void ui_frost_card(
 	const struct ui_rect *rect, uint32_t scale, struct frost_card *card);
 
-// cr is in physical pixels at the part's top left; rect is where
-// ui_place put the part
 bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
 
-// x and y are logical pixels on the part that ui_place put at rect; item is
-// the menu row, the user or the button under the hit
 enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 

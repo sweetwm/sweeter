@@ -101,23 +101,16 @@ struct config {
 		char format[CONFIG_STRING_SIZE];
 	} clock, date;
 	struct {
-		// the login preselected; empty asks for it
 		char default_user[CONFIG_STRING_SIZE];
-		// logins left out of the user switcher
 		struct config_list hide;
-		// <dir>/<login> after AccountsService; empty for none
 		char avatar_dir[CONFIG_PATH_SIZE];
 	} accounts;
 	struct {
-		// a session file's name without .desktop, or its Name; empty
-		// for the first
 		char default_session[CONFIG_STRING_SIZE];
-		// an Exec line, split by sessions/exec; used when no session
-		// file is found
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
 	struct {
-		// Exec lines, run without a shell; empty hides the button
+		// Exec lines, run without a shell, empty hides the button
 		char suspend[CONFIG_COMMAND_SIZE];
 		char reboot[CONFIG_COMMAND_SIZE];
 		char shutdown[CONFIG_COMMAND_SIZE];
@@ -130,6 +123,9 @@ struct config {
 		// the eye that shows a hidden answer; Pango keeps copies of it
 		bool reveal_toggle;
 	} input;
+	struct {
+		char main[CONFIG_STRING_SIZE];
+	} output;
 	struct {
 		// Pango font descriptions, such as "Inter, sans-serif Light"
 		char font[CONFIG_STRING_SIZE];
@@ -165,8 +161,6 @@ bool config_parse(const char *text, size_t length, struct config *config,
 bool config_set(struct config *config, const char *key, size_t key_length,
 	const char *value, char *error, size_t error_size);
 
-// a refused file leaves the defaults and a one-line notice for the status
-// line, notice is empty otherwise
 bool config_load(struct config *config, const char *path, bool no_config,
 	char notice[static CONFIG_NOTICE_SIZE]);
 

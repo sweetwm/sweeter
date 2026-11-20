@@ -64,10 +64,10 @@ static const struct config defaults = {
 		},
 	.clock = {.enabled = true, .format = "%H:%M"},
 	.date = {.enabled = true, .format = "%A, %B %-d"},
-	// logind and elogind both provide loginctl
-	.power = {.suspend = "loginctl suspend",
-		.reboot = "loginctl reboot",
-		.shutdown = "loginctl poweroff"},
+	// loginctl lost these verbs in systemd 262; elogind sets loginctl here
+	.power = {.suspend = "systemctl suspend",
+		.reboot = "systemctl reboot",
+		.shutdown = "systemctl poweroff"},
 	.state = {.dir = "/var/cache/sweetgreet"},
 	.input = {.reveal_toggle = true},
 	.theme =

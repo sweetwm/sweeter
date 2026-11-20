@@ -151,9 +151,10 @@ line.
 	split as for *session.command*, run directly without a shell and with
 	the greeter's environment. The program is looked up on *PATH*. An empty
 	value, or a program not found, hides the button. At most 1023 bytes.
-	Defaults _"loginctl suspend"_, _"loginctl reboot"_ and _"loginctl
-	poweroff"_; logind and elogind both provide *loginctl*, and the greeter
-	user needs their permission to run them.
+	Defaults _"systemctl suspend"_, _"systemctl reboot"_ and _"systemctl
+	poweroff"_, which ask systemd-logind; with elogind, set _"loginctl
+	suspend"_ and so on. The greeter user needs logind's permission, which
+	polkit gives an active session by default.
 
 # STATE
 

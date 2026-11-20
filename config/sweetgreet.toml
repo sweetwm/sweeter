@@ -95,10 +95,11 @@ command = ""
 [power]
 # The power buttons' commands, split like a session.command and run without
 # a shell; the program is looked up on PATH. Empty, or a program not found,
-# hides the button. Reboot and shut down ask for a second press
-suspend = "loginctl suspend"
-reboot = "loginctl reboot"
-shutdown = "loginctl poweroff"
+# hides the button. Reboot and shut down ask for a second press. With
+# elogind instead of systemd, use "loginctl suspend" and so on
+suspend = "systemctl suspend"
+reboot = "systemctl reboot"
+shutdown = "systemctl poweroff"
 
 [state]
 # The greeter user's own directory; the background cache goes in cache/

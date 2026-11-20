@@ -32,7 +32,9 @@ sweetgreet - graphical greeter for greetd
 # DESCRIPTION
 
 *sweetgreet* is a login screen for *greetd*(1). greetd runs it inside a
-Wayland compositor, for example _cage -s -- sweetgreet_.
+Wayland compositor, for example _cage -s -- sweetgreet_. It logs to standard
+error, which greetd connects to the virtual terminal under the compositor;
+_cage -s -- systemd-cat -t sweetgreet sweetgreet_ sends it to the journal.
 
 It shows the clock and the date over the background, and a frosted card with
 the user's picture, full name and login name, the field, the session

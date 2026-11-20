@@ -1,6 +1,7 @@
 #include "app/app.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <poll.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,12 +16,14 @@
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
+#include "power/power.h"
 #include "render/text.h"
 #include "sessions/sessions.h"
 #include "state/state.h"
 #include "ui/clock.h"
 #include "ui/field.h"
 #include "ui/ui.h"
+#include "utf8.h"
 #include "wayland/display.h"
 #include "wayland/window.h"
 
@@ -31,6 +34,7 @@ enum {
 	FD_GREETD,
 	FD_CLOCK,
 	FD_FIELD,
+	FD_POWER,
 	FD_WORKER,
 	FD_COUNT,
 };
@@ -48,6 +52,8 @@ struct app {
 	struct sessions sessions;
 	struct users users;
 	struct state state;
+	struct power power;
+	char hostname[APP_HOSTNAME_SIZE];
 	struct ui_content content;
 	const struct timespec *start;
 	bool shown;
@@ -88,6 +94,16 @@ static void follow(struct app *app) {
 		app->input.users_changed = false;
 		window_mark_dirty(&app->window, UI_USERS);
 	}
+	if (app->input.power_changed) {
+		app->input.power_changed = false;
+		window_mark_dirty(&app->window, UI_POWER);
+	}
+	// the pill shows only for more than one layout
+	if (app->input.layout_changed) {
+		app->input.layout_changed = false;
+		window_relayout(&app->window);
+		window_mark_dirty(&app->window, UI_LAYOUT);
+	}
 	if (app->input.menu_changed) {
 		app->input.menu_changed = false;
 		window_relayout(&app->window);
@@ -107,6 +123,7 @@ static void render(struct app *app) {
 		worker_start(&app->worker);
 		const struct config *config = app->content.config;
 		users_load(&app->users, &config->accounts.hide);
+		power_load(&app->power, config);
 		state_load(&app->state, config->state.dir);
 		const char *login = users_initial(&app->users, app->state.user,
 			config->accounts.default_user);
@@ -188,6 +205,7 @@ static int run(struct app *app) {
 		[FD_REPEAT] = {.fd = app->input.repeat_fd, .events = POLLIN},
 		[FD_CLOCK] = {.fd = app->clock.fd, .events = POLLIN},
 		[FD_FIELD] = {.fd = app->field.timer_fd, .events = POLLIN},
+		[FD_POWER] = {.fd = app->power.timer_fd, .events = POLLIN},
 		[FD_WORKER] = {.events = POLLIN},
 	};
 
@@ -227,9 +245,14 @@ static int run(struct app *app) {
 			goto lost;
 		}
 
+		bool child = false;
 		if ((fds[FD_SIGNAL].revents & POLLIN) &&
-			!signals_read(app->signal_fd)) {
+			!signals_read(app->signal_fd, &child)) {
 			return EXIT_SUCCESS;
+		}
+		// a failure shows on the status line
+		if (child && power_reap(&app->power)) {
+			app->input.changed = true;
 		}
 		if (fds[FD_REPEAT].revents & POLLIN) {
 			input_repeat(&app->input);
@@ -241,6 +264,10 @@ static int run(struct app *app) {
 		if (fds[FD_FIELD].revents & POLLIN) {
 			field_expire(&app->field);
 			app->input.changed = true;
+		}
+		if (fds[FD_POWER].revents & POLLIN) {
+			power_expire(&app->power);
+			app->input.power_changed = true;
 		}
 		if (fds[FD_WORKER].revents & POLLIN) {
 			collect(app);
@@ -262,6 +289,18 @@ lost:
 	return EXIT_FAILURE;
 }
 
+void app_hostname(char out[static APP_HOSTNAME_SIZE]) {
+	char name[HOST_NAME_MAX + 1] = "";
+	if (gethostname(name, sizeof name) != 0) {
+		log_warn("failed to read the hostname: %m");
+	}
+	// a name that filled the buffer may not be terminated
+	name[HOST_NAME_MAX] = '\0';
+	size_t length =
+		utf8_line(name, strlen(name), out, APP_HOSTNAME_SIZE - 1);
+	out[length] = '\0';
+}
+
 int app_run(const struct config *config, const char *notice,
 	const struct timespec *start) {
 	struct app app = {
@@ -269,6 +308,7 @@ int app_run(const struct config *config, const char *notice,
 		.clock = {.fd = -1},
 		.field = {.timer_fd = -1},
 		.worker = {.fd = -1},
+		.power = {.timer_fd = -1},
 		.start = start,
 		.signal_fd = -1,
 	};
@@ -281,6 +321,8 @@ int app_run(const struct config *config, const char *notice,
 		.avatar = &app.avatar,
 		.sessions = &app.sessions,
 		.users = &app.users,
+		.power = &app.power,
+		.hostname = app.hostname,
 		.worker = &app.worker,
 		.notice = notice,
 	};
@@ -288,10 +330,12 @@ int app_run(const struct config *config, const char *notice,
 		&app.sessions);
 	avatar_init(&app.avatar, config->accounts.avatar_dir, &app.worker);
 	ui_content_start(&app.content, &app.clock);
+	app_hostname(app.hostname);
 	int status = EXIT_FAILURE;
 	if (signals_open(&app.signal_fd) && field_init(&app.field) &&
+		power_init(&app.power) &&
 		input_init(&app.input, &app.conversation, &app.field,
-			&app.sessions, &app.users) &&
+			&app.sessions, &app.users, &app.power) &&
 		display_connect(&app.display, &app.input) &&
 		window_create(
 			&app.window, &app.display, config->background.color)) {
@@ -305,6 +349,7 @@ int app_run(const struct config *config, const char *notice,
 	avatar_finish(&app.avatar);
 	input_finish(&app.input);
 	field_finish(&app.field);
+	power_finish(&app.power);
 	conversation_finish(&app.conversation);
 	clock_stop(&app.clock);
 	if (app.signal_fd >= 0) {

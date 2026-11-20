@@ -34,6 +34,12 @@ static enum ui_hit hit(const struct pointer *pointer, size_t *item) {
 		window, pointer->surface, pointer->x, pointer->y, item);
 }
 
+// the power buttons show a hover state and a tooltip; the rest only a shape
+static void hover(struct pointer *pointer, enum ui_hit over, size_t item) {
+	input_hover_power(pointer->display->input,
+		over == UI_HIT_POWER ? (int)item : INPUT_HOVER_NONE);
+}
+
 static void set_shape(struct pointer *pointer, enum ui_hit over) {
 	pointer->over = over;
 	if (pointer->shape) {
@@ -54,7 +60,9 @@ static void pointer_enter(void *data, struct wl_pointer *wl, uint32_t serial,
 	pointer->x = wl_fixed_to_double(x);
 	pointer->y = wl_fixed_to_double(y);
 	size_t item = 0;
-	set_shape(pointer, hit(pointer, &item));
+	enum ui_hit over = hit(pointer, &item);
+	set_shape(pointer, over);
+	hover(pointer, over, item);
 }
 
 static void pointer_leave(void *data, struct wl_pointer *wl, uint32_t serial,
@@ -65,9 +73,11 @@ static void pointer_leave(void *data, struct wl_pointer *wl, uint32_t serial,
 	struct pointer *pointer = data;
 	pointer->surface = NULL;
 	pointer->over = UI_HIT_NONE;
+	hover(pointer, UI_HIT_NONE, 0);
 }
 
-// the shape changes only on crossing a control's edge
+// the shape changes only on crossing a control's edge, the hover state on
+// crossing a power button's
 static void pointer_motion(void *data, struct wl_pointer *wl, uint32_t time,
 	wl_fixed_t x, wl_fixed_t y) {
 	(void)wl;
@@ -80,6 +90,7 @@ static void pointer_motion(void *data, struct wl_pointer *wl, uint32_t time,
 	if (over != pointer->over) {
 		set_shape(pointer, over);
 	}
+	hover(pointer, over, item);
 }
 
 static void pointer_button(void *data, struct wl_pointer *wl, uint32_t serial,
@@ -112,6 +123,10 @@ static void pointer_button(void *data, struct wl_pointer *wl, uint32_t serial,
 	case UI_HIT_USER:
 		input_close_menu(input);
 		input_pick_user(input, item);
+		break;
+	case UI_HIT_POWER:
+		input_close_menu(input);
+		input_press_power(input, item);
 		break;
 	case UI_HIT_NONE:
 		input_close_menu(input);

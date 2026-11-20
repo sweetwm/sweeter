@@ -20,7 +20,7 @@ enum args_action {
 	ARGS_VERSION,
 };
 
-// what the card shows in a preview
+// what the screen shows in a preview
 enum preview_state {
 	PREVIEW_IDLE,
 	PREVIEW_TYPING,
@@ -34,6 +34,10 @@ enum preview_state {
 	PREVIEW_OFFLINE,
 	PREVIEW_MENU,
 	PREVIEW_USERS,
+	// the power buttons focused, and a second layout
+	PREVIEW_POWER,
+	// shut down hovered and waiting for its second press
+	PREVIEW_CONFIRM,
 	PREVIEW_STATES,
 };
 

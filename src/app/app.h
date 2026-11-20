@@ -7,6 +7,11 @@
 #include "config/args.h"
 #include "config/config.h"
 
+enum { APP_HOSTNAME_SIZE = 128 };
+
+// the machine's name as plain text, empty when it has none
+void app_hostname(char out[static APP_HOSTNAME_SIZE]);
+
 // ignores SIGPIPE, blocks the signals the loop reads, and turns off ptrace
 // and core dumps
 bool app_protect(void);

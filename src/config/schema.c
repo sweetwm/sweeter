@@ -64,6 +64,10 @@ static const struct config defaults = {
 		},
 	.clock = {.enabled = true, .format = "%H:%M"},
 	.date = {.enabled = true, .format = "%A, %B %-d"},
+	// logind and elogind both provide loginctl
+	.power = {.suspend = "loginctl suspend",
+		.reboot = "loginctl reboot",
+		.shutdown = "loginctl poweroff"},
 	.state = {.dir = "/var/cache/sweetgreet"},
 	.input = {.reveal_toggle = true},
 	.theme =
@@ -138,6 +142,9 @@ static const struct config_key keys[] = {
 	KEY("accounts.avatar_dir", CONFIG_PATH, accounts.avatar_dir),
 	KEY("session.default", CONFIG_STRING, session.default_session),
 	KEY("session.command", CONFIG_COMMAND, session.command),
+	KEY("power.suspend", CONFIG_COMMAND, power.suspend),
+	KEY("power.reboot", CONFIG_COMMAND, power.reboot),
+	KEY("power.shutdown", CONFIG_COMMAND, power.shutdown),
 	KEY("state.dir", CONFIG_PATH, state.dir),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("theme.font", CONFIG_STRING, theme.font),

@@ -2,9 +2,11 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -107,4 +109,27 @@ bool file_write_all(int fd, const void *data, size_t length) {
 		total += (size_t)n;
 	}
 	return true;
+}
+
+bool file_program_found(const char *program) {
+	if (program[0] == '/') {
+		return access(program, X_OK) == 0;
+	}
+	const char *path = getenv("PATH");
+	if (strchr(program, '/') || !path) {
+		return false;
+	}
+	for (const char *at = path; at;) {
+		const char *colon = strchr(at, ':');
+		size_t length = colon ? (size_t)(colon - at) : strlen(at);
+		char candidate[PATH_MAX];
+		int n = snprintf(candidate, sizeof candidate, "%.*s/%s",
+			(int)length, at, program);
+		if (length > 0 && n > 0 && (size_t)n < sizeof candidate &&
+			access(candidate, X_OK) == 0) {
+			return true;
+		}
+		at = colon ? colon + 1 : NULL;
+	}
+	return false;
 }

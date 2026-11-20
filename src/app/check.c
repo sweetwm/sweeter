@@ -8,6 +8,7 @@
 #include "fs/file.h"
 #include "image/image.h"
 #include "log.h"
+#include "power/power.h"
 #include "sessions/sessions.h"
 #include "state/state.h"
 
@@ -126,6 +127,10 @@ bool app_check(const struct config *config, bool config_ok) {
 	}
 	struct state state;
 	state_load(&state, config->state.dir);
+	// an empty command hides its button on purpose, a missing one is
+	// likely a typo
+	struct power power = {.timer_fd = -1, .failed = POWER_ACTIONS};
+	ok &= power_load(&power, config);
 	if (!ok) {
 		log_error("--check found problems");
 		return false;

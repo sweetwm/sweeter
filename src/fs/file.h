@@ -26,4 +26,7 @@ enum file_result file_read(const char *path, size_t max, char **data,
 // every byte, through short writes and EINTR; errno tells why not
 bool file_write_all(int fd, const void *data, size_t length);
 
+// an absolute path, or a bare name on PATH, that is executable
+bool file_program_found(const char *program);
+
 #endif

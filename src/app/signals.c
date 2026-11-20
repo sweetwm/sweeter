@@ -8,7 +8,8 @@
 #include "app/app.h"
 #include "log.h"
 
-static const int watched[] = {SIGHUP, SIGTERM, SIGINT};
+// SIGCHLD reaps the power commands
+static const int watched[] = {SIGHUP, SIGTERM, SIGINT, SIGCHLD};
 
 enum { WATCHED_COUNT = sizeof watched / sizeof watched[0] };
 
@@ -53,11 +54,13 @@ bool signals_open(int *fd) {
 }
 
 // SIGHUP only means the terminal that started us is gone
-bool signals_read(int fd) {
+bool signals_read(int fd, bool *child) {
 	bool running = true;
 	struct signalfd_siginfo info;
 	while (read(fd, &info, sizeof info) == (ssize_t)sizeof info) {
-		if (info.ssi_signo == SIGHUP) {
+		if (info.ssi_signo == SIGCHLD) {
+			*child = true;
+		} else if (info.ssi_signo == SIGHUP) {
 			log_info("received SIGHUP; ignoring it");
 		} else {
 			log_info("received %s; exiting",

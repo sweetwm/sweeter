@@ -75,6 +75,8 @@ static void keyboard_keymap(void *data, struct wl_keyboard *wl, uint32_t format,
 	xkb_keymap_unref(keyboard->keymap);
 	keyboard->keymap = keymap;
 	keyboard->state = state;
+	// the layout pill follows a new keymap before any key
+	input_status(keyboard->input, state);
 	if (keyboard->compose) {
 		xkb_compose_state_reset(keyboard->compose);
 	}

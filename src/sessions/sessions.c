@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <unistd.h>
 
 #include "config/config.h"
 #include "fs/file.h"
@@ -31,29 +30,6 @@ struct scan {
 	size_t seen_count;
 	bool full;
 };
-
-static bool installed(const char *program) {
-	if (program[0] == '/') {
-		return access(program, X_OK) == 0;
-	}
-	const char *path = getenv("PATH");
-	if (strchr(program, '/') || !path) {
-		return false;
-	}
-	for (const char *at = path; at;) {
-		const char *colon = strchr(at, ':');
-		size_t length = colon ? (size_t)(colon - at) : strlen(at);
-		char candidate[PATH_MAX];
-		int n = snprintf(candidate, sizeof candidate, "%.*s/%s",
-			(int)length, at, program);
-		if (length > 0 && n > 0 && (size_t)n < sizeof candidate &&
-			access(candidate, X_OK) == 0) {
-			return true;
-		}
-		at = colon ? colon + 1 : NULL;
-	}
-	return false;
-}
 
 static bool first_seen(struct scan *scan, const char *id) {
 	for (size_t i = 0; i < scan->seen_count; i++) {
@@ -85,7 +61,7 @@ static void read_entry(struct scan *scan, const char *path, const char *id) {
 	} else if (session->entry.hidden) {
 		log_debug("skipping %s: hidden", path);
 	} else if (session->entry.try_exec[0] &&
-		   !installed(session->entry.try_exec)) {
+		   !file_program_found(session->entry.try_exec)) {
 		log_info("skipping %s: TryExec %s is not installed", path,
 			session->entry.try_exec);
 	} else {

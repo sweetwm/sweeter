@@ -2,6 +2,7 @@
 #include "background/frost.h"
 #include "config/config.h"
 #include "input/input.h"
+#include "power/power.h"
 #include "sessions/sessions.h"
 #include "ui/internal.h"
 #include "ui/ui.h"
@@ -9,11 +10,20 @@
 
 bool ui_shows(const struct ui_content *content, enum ui_part part) {
 	const struct config *config = content->config;
-	if (part == UI_CLOCK) {
+	switch (part) {
+	case UI_CLOCK:
 		return config->clock.enabled || config->date.enabled;
-	}
-	if (part == UI_MENU) {
+	case UI_MENU:
 		return content->sessions->count > 0;
+	case UI_POWER:
+		return content->power->count > 0;
+	case UI_HOST:
+		return content->hostname[0] != '\0';
+	case UI_CARD:
+	case UI_USERS:
+	case UI_LAYOUT:
+	case UI_PARTS:
+		break;
 	}
 	return true;
 }
@@ -25,6 +35,11 @@ int32_t ui_clock_height(const struct config *config) {
 			  ui_theme.date_line;
 	}
 	return height;
+}
+
+static bool apart(const struct ui_rect *a, const struct ui_rect *b) {
+	return a->x + a->width <= b->x || b->x + b->width <= a->x ||
+	       a->y + a->height <= b->y || b->y + b->height <= a->y;
 }
 
 static int32_t snap(int32_t value, int32_t step) {
@@ -136,7 +151,46 @@ int32_t ui_users_width(size_t count) {
 	       t->users_label_room + t->users_pad_right;
 }
 
-// the bottom left corner as in the mockup, unless the card is there
+int32_t ui_power_buttons(size_t count) {
+	const struct ui_theme *t = &ui_theme;
+	int32_t n = (int32_t)count;
+	return n * t->power_item + (n > 0 ? n - 1 : 0) * t->power_gap;
+}
+
+// the tooltip may be wider than the buttons
+int32_t ui_power_width(size_t count) {
+	const struct ui_theme *t = &ui_theme;
+	int32_t buttons = ui_power_buttons(count) + 2 * t->power_margin;
+	return buttons > t->tip_room ? buttons : t->tip_room;
+}
+
+int32_t ui_pill_width(void) {
+	const struct ui_theme *t = &ui_theme;
+	return 2 * t->pill_pad + t->pill_icon + t->pill_gap + t->pill_room;
+}
+
+// the bottom right corner as in the mockup, the glow's margin outside it,
+// unless the card is there
+static bool place_power(const struct ui_content *content,
+	const struct ui_rect *card, int32_t width, int32_t height, int32_t step,
+	struct ui_rect *rect) {
+	const struct ui_theme *t = &ui_theme;
+	*rect = (struct ui_rect){
+		.width = round_up(ui_power_width(content->power->count), step),
+		.height = round_up(t->tip_height + t->tip_gap + t->power_item +
+					   t->power_margin,
+			step),
+	};
+	int32_t left = width - t->power_right + t->power_margin - rect->width;
+	int32_t top = height - t->power_bottom + t->power_margin - rect->height;
+	rect->x = left / step * step;
+	rect->y = top / step * step;
+	return left >= 0 && top >= 0 && rect->x + rect->width <= width &&
+	       rect->y + rect->height <= height && apart(rect, card);
+}
+
+// the bottom left corner as in the mockup, unless the card or the power
+// buttons are there
 static bool place_users(const struct ui_content *content,
 	const struct ui_rect *card, int32_t width, int32_t height, int32_t step,
 	struct ui_rect *rect) {
@@ -148,9 +202,50 @@ static bool place_users(const struct ui_content *content,
 	};
 	int32_t top = height - t->users_bottom - rect->height;
 	rect->y = top / step * step;
-	bool clear = rect->x + rect->width <= card->x ||
-		     rect->y >= card->y + card->height;
+	struct ui_rect power;
+	bool clear =
+		apart(rect, card) && !(ui_shows(content, UI_POWER) &&
+					     place_power(content, card, width,
+						     height, step, &power) &&
+					     !apart(rect, &power));
 	return top >= 0 && rect->x + rect->width <= width && clear;
+}
+
+// the top corners as in the mockup, clear of the clock and the card; the
+// layout pill shows only for more than one layout
+static bool place_pill(const struct ui_content *content, enum ui_part part,
+	const struct ui_rect *clock, bool shows_clock,
+	const struct ui_rect *card, int32_t width, int32_t step,
+	struct ui_rect *rect) {
+	const struct ui_theme *t = &ui_theme;
+	if (part == UI_LAYOUT && content->input->layouts < 2) {
+		return false;
+	}
+	*rect = (struct ui_rect){
+		.y = snap(t->pill_top, step),
+		.width = round_up(ui_pill_width(), step),
+		.height = round_up(t->pill_height, step),
+	};
+	int32_t left = part == UI_HOST ? t->pill_side
+				       : width - t->pill_side - rect->width;
+	rect->x = part == UI_HOST ? snap(left, step) : left / step * step;
+	bool clear = apart(rect, card) && (!shows_clock || apart(rect, clock));
+	return left >= 0 && rect->x + rect->width <= width && clear;
+}
+
+static struct ui_rect column_part(const struct column *c, enum ui_part part,
+	int32_t width, int32_t step) {
+	int32_t want =
+		part == UI_CLOCK ? ui_theme.clock_width : ui_theme.card_width;
+	int32_t w = fit(want, width, step);
+	return (struct ui_rect){
+		.x = snap((width - w) / 2, step),
+		.y = part == UI_CLOCK || !c->clock
+			     ? c->top
+			     : c->top + c->clock_height + c->gap,
+		.width = w,
+		.height = part == UI_CLOCK ? c->clock_height : c->card_height,
+	};
 }
 
 bool ui_place(const struct ui_content *content, enum ui_part part,
@@ -161,29 +256,39 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 	}
 	int32_t step = scale_step(scale);
 	struct column c = stack(content, height, step);
-	if ((part == UI_CLOCK && !c.clock) ||
-		(part == UI_MENU && !content->input->menu_open)) {
-		return false;
-	}
-	int32_t want =
-		part == UI_CLOCK ? ui_theme.clock_width : ui_theme.card_width;
-	int32_t w = fit(want, width, step);
-	*rect = (struct ui_rect){
-		.x = snap((width - w) / 2, step),
-		.y = part == UI_CLOCK || !c.clock
-			     ? c.top
-			     : c.top + c.clock_height + c.gap,
-		.width = w,
-		.height = part == UI_CLOCK ? c.clock_height : c.card_height,
-	};
-	struct ui_rect card = *rect;
-	if (part == UI_MENU) {
-		return place_menu(content, &card, width, height, step, rect);
-	}
-	if (part == UI_USERS) {
+	struct ui_rect clock = column_part(&c, UI_CLOCK, width, step);
+	struct ui_rect card = column_part(&c, UI_CARD, width, step);
+	switch (part) {
+	case UI_CLOCK:
+		*rect = clock;
+		return c.clock;
+	case UI_CARD:
+		*rect = card;
+		return true;
+	case UI_MENU:
+		return content->input->menu_open &&
+		       place_menu(content, &card, width, height, step, rect);
+	case UI_USERS:
 		return place_users(content, &card, width, height, step, rect);
+	case UI_POWER:
+		return place_power(content, &card, width, height, step, rect);
+	case UI_HOST:
+		return place_pill(content, part, &clock, c.clock, &card, width,
+			step, rect);
+	case UI_LAYOUT: {
+		// it yields to the hostname
+		struct ui_rect host;
+		return place_pill(content, part, &clock, c.clock, &card, width,
+			       step, rect) &&
+		       !(ui_shows(content, UI_HOST) &&
+			       place_pill(content, UI_HOST, &clock, c.clock,
+				       &card, width, step, &host) &&
+			       !apart(rect, &host));
 	}
-	return true;
+	case UI_PARTS:
+		break;
+	}
+	return false;
 }
 
 // the mockup's row: lock, text, eye, submit button

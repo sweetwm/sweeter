@@ -1,8 +1,8 @@
-# Sweetgreet example config, with every key at its default.
-# Copy it to /etc/sweetgreet/config.toml and change what you like. It must be
+# Sweeter example config, with every key at its default.
+# Copy it to /etc/sweeter/config.toml and change what you like. It must be
 # readable by the greeter user.
 # Any key can also be set from the command line:
-#   sweetgreet --set background.color=#000000
+#   sweeter --set background.color=#000000
 
 [background]
 # solid, gradient, radial, layered or image
@@ -105,7 +105,7 @@ shutdown = "systemctl poweroff"
 # The greeter user's own directory; the background cache goes in cache/
 # inside it, the last login and each login's last session in state. Empty
 # for no cache and nothing remembered
-dir = "/var/cache/sweetgreet"
+dir = "/var/cache/sweeter"
 
 [input]
 # The eye in the field that shows a hidden answer as typed. Shown text goes

@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_BACKDROP_H
-#define SWEETGREET_WAYLAND_BACKDROP_H
+#ifndef SWEETER_WAYLAND_BACKDROP_H
+#define SWEETER_WAYLAND_BACKDROP_H
 
 #include <stdbool.h>
 #include <stddef.h>

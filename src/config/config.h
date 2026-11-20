@@ -1,11 +1,11 @@
-#ifndef SWEETGREET_CONFIG_CONFIG_H
-#define SWEETGREET_CONFIG_CONFIG_H
+#ifndef SWEETER_CONFIG_CONFIG_H
+#define SWEETER_CONFIG_CONFIG_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define CONFIG_PATH_DEFAULT "/etc/sweetgreet/config.toml"
+#define CONFIG_PATH_DEFAULT "/etc/sweeter/config.toml"
 
 enum {
 	CONFIG_MAX_BYTES = 64 * 1024,

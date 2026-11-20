@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_SCALE_H
-#define SWEETGREET_WAYLAND_SCALE_H
+#ifndef SWEETER_WAYLAND_SCALE_H
+#define SWEETER_WAYLAND_SCALE_H
 
 #include <stdbool.h>
 #include <stdint.h>

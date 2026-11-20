@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_FS_FILE_H
-#define SWEETGREET_FS_FILE_H
+#ifndef SWEETER_FS_FILE_H
+#define SWEETER_FS_FILE_H
 
 #include <stdbool.h>
 #include <stddef.h>

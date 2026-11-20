@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_SEAT_H
-#define SWEETGREET_WAYLAND_SEAT_H
+#ifndef SWEETER_WAYLAND_SEAT_H
+#define SWEETER_WAYLAND_SEAT_H
 
 #include <stdint.h>
 #include <wayland-util.h>

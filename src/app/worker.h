@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_APP_WORKER_H
-#define SWEETGREET_APP_WORKER_H
+#ifndef SWEETER_APP_WORKER_H
+#define SWEETER_APP_WORKER_H
 
 #include <pthread.h>
 #include <stdbool.h>

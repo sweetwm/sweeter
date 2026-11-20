@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_UI_FIELD_H
-#define SWEETGREET_UI_FIELD_H
+#ifndef SWEETER_UI_FIELD_H
+#define SWEETER_UI_FIELD_H
 
 #include <stdbool.h>
 #include <stddef.h>

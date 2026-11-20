@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_BACKGROUND_BLUR_H
-#define SWEETGREET_BACKGROUND_BLUR_H
+#ifndef SWEETER_BACKGROUND_BLUR_H
+#define SWEETER_BACKGROUND_BLUR_H
 
 #include <cairo.h>
 #include <stdbool.h>

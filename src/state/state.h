@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_STATE_STATE_H
-#define SWEETGREET_STATE_STATE_H
+#ifndef SWEETER_STATE_STATE_H
+#define SWEETER_STATE_STATE_H
 
 #include <limits.h>
 #include <stdbool.h>

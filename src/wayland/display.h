@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_DISPLAY_H
-#define SWEETGREET_WAYLAND_DISPLAY_H
+#ifndef SWEETER_WAYLAND_DISPLAY_H
+#define SWEETER_WAYLAND_DISPLAY_H
 
 #include <stdbool.h>
 #include <wayland-util.h>

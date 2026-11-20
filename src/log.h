@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_LOG_H
-#define SWEETGREET_LOG_H
+#ifndef SWEETER_LOG_H
+#define SWEETER_LOG_H
 
 #include <stdbool.h>
 
@@ -13,7 +13,7 @@ enum log_level {
 	LOG_DEBUG,
 };
 
-// reads SWEETGREET_LOG; false means it named no known level
+// reads SWEETER_LOG; false means it named no known level
 bool log_init(void);
 
 void log_at(enum log_level level, const char *fmt, ...)

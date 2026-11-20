@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_RENDER_ICON_H
-#define SWEETGREET_RENDER_ICON_H
+#ifndef SWEETER_RENDER_ICON_H
+#define SWEETER_RENDER_ICON_H
 
 #include <cairo.h>
 #include <stdbool.h>

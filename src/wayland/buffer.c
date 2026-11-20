@@ -11,7 +11,7 @@
 struct wl_buffer *buffer_solid(struct wl_shm *shm, struct color color) {
 	// XRGB8888 is a little-endian word, so the bytes run blue first
 	const uint8_t pixel[4] = {color.blue, color.green, color.red, 0xff};
-	int fd = memfd_create("sweetgreet-solid", MFD_CLOEXEC);
+	int fd = memfd_create("sweeter-solid", MFD_CLOEXEC);
 	if (fd < 0 || write(fd, pixel, sizeof pixel) != (ssize_t)sizeof pixel) {
 		log_error("failed to create the solid colour buffer: %m");
 		if (fd >= 0) {
@@ -57,7 +57,7 @@ static bool buffer_layout(int32_t width, int32_t height, int32_t *stride) {
 
 // the fd stays open for the pool, -1 on failure
 static int map(struct buffer *buffer) {
-	int fd = memfd_create("sweetgreet-buffer", MFD_CLOEXEC);
+	int fd = memfd_create("sweeter-buffer", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, (off_t)buffer->size) != 0) {
 		log_error("failed to create buffer memory: %m");
 	} else {

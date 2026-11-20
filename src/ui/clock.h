@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_UI_CLOCK_H
-#define SWEETGREET_UI_CLOCK_H
+#ifndef SWEETER_UI_CLOCK_H
+#define SWEETER_UI_CLOCK_H
 
 #include <stdbool.h>
 

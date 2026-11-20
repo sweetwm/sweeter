@@ -2,7 +2,7 @@ scdoc = find_program('scdoc', required: false)
 
 if scdoc.found()
 	foreach section : ['1', '5']
-		page = 'sweetgreet.' + section
+		page = 'sweeter.' + section
 		custom_target(
 			page,
 			input: page + '.scd',

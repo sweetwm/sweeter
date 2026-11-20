@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_POINTER_H
-#define SWEETGREET_WAYLAND_POINTER_H
+#ifndef SWEETER_WAYLAND_POINTER_H
+#define SWEETER_WAYLAND_POINTER_H
 
 struct display;
 struct pointer;

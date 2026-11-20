@@ -186,7 +186,7 @@ static const char *sample(enum preview_state state) {
 	switch (state) {
 	case PREVIEW_TYPING:
 	case PREVIEW_REVEALED:
-		return "sweetgreet";
+		return "sweeter";
 	case PREVIEW_VISIBLE:
 		return "9";
 	default:

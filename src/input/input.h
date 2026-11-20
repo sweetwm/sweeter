@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_INPUT_INPUT_H
-#define SWEETGREET_INPUT_INPUT_H
+#ifndef SWEETER_INPUT_INPUT_H
+#define SWEETER_INPUT_INPUT_H
 
 #include <stdbool.h>
 #include <stddef.h>

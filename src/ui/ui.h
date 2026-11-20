@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_UI_UI_H
-#define SWEETGREET_UI_UI_H
+#ifndef SWEETER_UI_UI_H
+#define SWEETER_UI_UI_H
 
 #include <cairo.h>
 #include <pango/pango.h>

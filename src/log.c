@@ -14,7 +14,7 @@ static const char *const level_labels[] = {"ERROR", " WARN", " INFO", "DEBUG"};
 static enum log_level threshold = LOG_INFO;
 
 bool log_init(void) {
-	const char *value = getenv("SWEETGREET_LOG");
+	const char *value = getenv("SWEETER_LOG");
 	if (!value) {
 		return true;
 	}
@@ -43,7 +43,7 @@ void log_at(enum log_level level, const char *fmt, ...) {
 	// one write per line, so lines from a shared stderr never mix
 	char line[LOG_LINE_MAX];
 	int prefix =
-		snprintf(line, sizeof line, "%s.%06ldZ %s sweetgreet: ", stamp,
+		snprintf(line, sizeof line, "%s.%06ldZ %s sweeter: ", stamp,
 			now.tv_nsec / 1000, level_labels[level]);
 	size_t length = prefix > 0 ? (size_t)prefix : 0;
 

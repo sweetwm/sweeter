@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_SESSIONS_SESSIONS_H
-#define SWEETGREET_SESSIONS_SESSIONS_H
+#ifndef SWEETER_SESSIONS_SESSIONS_H
+#define SWEETER_SESSIONS_SESSIONS_H
 
 #include <stdbool.h>
 #include <stddef.h>

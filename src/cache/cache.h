@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_CACHE_CACHE_H
-#define SWEETGREET_CACHE_CACHE_H
+#ifndef SWEETER_CACHE_CACHE_H
+#define SWEETER_CACHE_CACHE_H
 
 #include <stdbool.h>
 #include <stddef.h>

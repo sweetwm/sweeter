@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_APP_APP_H
-#define SWEETGREET_APP_APP_H
+#ifndef SWEETER_APP_APP_H
+#define SWEETER_APP_APP_H
 
 #include <stdbool.h>
 #include <time.h>

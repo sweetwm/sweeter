@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_INPUT_KEY_H
-#define SWEETGREET_INPUT_KEY_H
+#ifndef SWEETER_INPUT_KEY_H
+#define SWEETER_INPUT_KEY_H
 
 #include <stddef.h>
 #include <xkbcommon/xkbcommon-compose.h>

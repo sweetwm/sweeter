@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_IMAGE_JPEG_H
-#define SWEETGREET_IMAGE_JPEG_H
+#ifndef SWEETER_IMAGE_JPEG_H
+#define SWEETER_IMAGE_JPEG_H
 
 #include <cairo.h>
 #include <stddef.h>

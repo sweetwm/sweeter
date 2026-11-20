@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_ACCOUNTS_USERS_H
-#define SWEETGREET_ACCOUNTS_USERS_H
+#ifndef SWEETER_ACCOUNTS_USERS_H
+#define SWEETER_ACCOUNTS_USERS_H
 
 #include <pwd.h>
 #include <stdbool.h>

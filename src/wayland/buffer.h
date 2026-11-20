@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_BUFFER_H
-#define SWEETGREET_WAYLAND_BUFFER_H
+#ifndef SWEETER_WAYLAND_BUFFER_H
+#define SWEETER_WAYLAND_BUFFER_H
 
 #include <cairo.h>
 #include <stdbool.h>

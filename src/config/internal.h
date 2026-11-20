@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_CONFIG_INTERNAL_H
-#define SWEETGREET_CONFIG_INTERNAL_H
+#ifndef SWEETER_CONFIG_INTERNAL_H
+#define SWEETER_CONFIG_INTERNAL_H
 
 #include <stdbool.h>
 #include <stddef.h>

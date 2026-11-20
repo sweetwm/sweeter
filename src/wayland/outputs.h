@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_OUTPUTS_H
-#define SWEETGREET_WAYLAND_OUTPUTS_H
+#ifndef SWEETER_WAYLAND_OUTPUTS_H
+#define SWEETER_WAYLAND_OUTPUTS_H
 
 #include <stdbool.h>
 #include <stddef.h>

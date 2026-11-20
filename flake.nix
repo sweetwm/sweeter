@@ -104,6 +104,8 @@
             # fakegreet and the greetd man pages, and a compositor to run in
             greetd
             cage
+            # turns cage's outputs off, on and rescales them
+            wlr-randr
             # Newest LLVM, to match the rolling Arch CI image. clang-tools
             # comes first so its wrapped clang-tidy finds the libc headers
             llvmPackages_latest.clang-tools

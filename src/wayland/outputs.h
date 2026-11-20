@@ -24,6 +24,8 @@ struct output {
 	char name[OUTPUT_NAME_SIZE];
 	// the window is on it
 	bool entered;
+	// its first wl_output.done came, so its place and name are known
+	bool done;
 };
 
 struct outputs {
@@ -31,6 +33,7 @@ struct outputs {
 	struct zxdg_output_manager_v1 *manager;
 	struct output list[OUTPUTS_MAX];
 	size_t count;
+	bool lid_closed;
 	// changes with every event, so the window places its parts again
 	uint32_t generation;
 };
@@ -49,6 +52,12 @@ void outputs_enter(
 
 const char *outputs_area(const struct outputs *outputs, const char *main,
 	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area);
+
+// every bound output has sent its first done
+bool outputs_settled(const struct outputs *outputs);
+
+// true when it changed, which counts as an output event
+bool outputs_set_lid(struct outputs *outputs, bool closed);
 
 size_t outputs_tiles(const struct outputs *outputs, int32_t width,
 	int32_t height, uint32_t scale, struct ui_rect tiles[OUTPUTS_MAX]);

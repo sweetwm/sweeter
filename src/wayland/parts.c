@@ -2,6 +2,7 @@
 
 #include "config/config.h"
 #include "log.h"
+#include "power/lid.h"
 #include "ui/ui.h"
 #include "wayland/outputs.h"
 #include "wayland/panel.h"
@@ -65,7 +66,11 @@ static void set_area(struct window *window, uint32_t scale) {
 	if (output) {
 		log_info("the UI is on output %s, %dx%d at %d,%d", output,
 			area.width, area.height, area.x, area.y);
+	} else if (window->area_on_output) {
+		log_info("the UI is on the whole window, %dx%d", area.width,
+			area.height);
 	}
+	window->area_on_output = output != NULL;
 }
 
 // the card's place decides where its frost and shadows go
@@ -115,7 +120,15 @@ static bool place(struct window *window) {
 static bool render_parts(
 	struct window *window, const struct ui_content *content, bool *ok) {
 	*ok = window->ui || create_ui(window, content);
-	window->relayout |= window->outputs->generation != window->outputs_seen;
+	if (window->outputs->generation != window->outputs_seen) {
+		// an output that comes or goes may be a lid's doing
+		outputs_set_lid(window->outputs, lid_closed());
+		window->relayout = true;
+	}
+	if (window->relayout && window->area.width > 0 &&
+		!outputs_settled(window->outputs)) {
+		return false;
+	}
 	*ok = *ok && (!window->relayout || place(window));
 	bool committed = false;
 	for (int i = 0; *ok && i < UI_PARTS; i++) {

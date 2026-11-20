@@ -67,8 +67,11 @@ static void output_mode(void *data, struct wl_output *wl, uint32_t flags,
 }
 
 static void output_done(void *data, struct wl_output *wl) {
-	(void)wl;
 	struct outputs *outputs = data;
+	struct output *output = by_wl(outputs, wl);
+	if (output) {
+		output->done = true;
+	}
 	outputs->generation++;
 }
 
@@ -176,7 +179,12 @@ void outputs_add(struct outputs *outputs, struct wl_registry *registry,
 		return;
 	}
 	struct output *output = &outputs->list[outputs->count++];
-	*output = (struct output){.wl = wl, .global = name};
+	// done arrived with version 2
+	*output = (struct output){
+		.wl = wl,
+		.global = name,
+		.done = version < WL_OUTPUT_DONE_SINCE_VERSION,
+	};
 	wl_output_add_listener(wl, &output_listener, outputs);
 	if (outputs->manager) {
 		watch(outputs, output);
@@ -243,15 +251,35 @@ static size_t entered(
 
 const char *outputs_area(const struct outputs *outputs, const char *main,
 	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area) {
-	struct ui_output on[OUTPUTS_MAX];
+	struct ui_output on[OUTPUTS_MAX] = {0};
 	size_t count = entered(outputs, on);
-	size_t index = ui_area(on, count, main, width, height, scale, area);
+	size_t index = ui_area(on, count, main, outputs->lid_closed, width,
+		height, scale, area);
 	return index < count ? on[index].name : NULL;
+}
+
+bool outputs_settled(const struct outputs *outputs) {
+	for (size_t i = 0; i < outputs->count; i++) {
+		if (!outputs->list[i].done) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool outputs_set_lid(struct outputs *outputs, bool closed) {
+	if (outputs->lid_closed == closed) {
+		return false;
+	}
+	log_info("the lid is %s", closed ? "closed" : "open");
+	outputs->lid_closed = closed;
+	outputs->generation++;
+	return true;
 }
 
 size_t outputs_tiles(const struct outputs *outputs, int32_t width,
 	int32_t height, uint32_t scale, struct ui_rect tiles[OUTPUTS_MAX]) {
-	struct ui_output on[OUTPUTS_MAX];
+	struct ui_output on[OUTPUTS_MAX] = {0};
 	size_t count = entered(outputs, on);
 	return ui_tiles(on, count, width, height, scale, tiles);
 }

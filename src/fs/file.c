@@ -95,6 +95,45 @@ enum file_result file_read(const char *path, size_t max, char **data,
 	return result;
 }
 
+enum file_result file_read_small(const char *path, char *buffer, size_t size,
+	size_t *length, char *error, size_t error_size) {
+	*length = 0;
+	buffer[0] = '\0';
+	int fd = -1;
+	struct stat info;
+	enum file_result result =
+		file_open(path, SIZE_MAX, &fd, &info, error, error_size);
+	if (result != FILE_OK) {
+		return result;
+	}
+	// a full buffer means the file may be longer
+	size_t total = 0;
+	while (total < size) {
+		ssize_t n = read(fd, buffer + total, size - total);
+		if (n < 0 && errno == EINTR) {
+			continue;
+		}
+		if (n < 0) {
+			int saved = errno;
+			close(fd);
+			return fail_errno(error, error_size, saved);
+		}
+		if (n == 0) {
+			break;
+		}
+		total += (size_t)n;
+	}
+	close(fd);
+	if (total == size) {
+		buffer[0] = '\0';
+		snprintf(error, error_size, "longer than %zu bytes", size - 1);
+		return FILE_FAILED;
+	}
+	buffer[total] = '\0';
+	*length = total;
+	return FILE_OK;
+}
+
 bool file_write_all(int fd, const void *data, size_t length) {
 	const unsigned char *bytes = data;
 	size_t total = 0;

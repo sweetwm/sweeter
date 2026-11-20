@@ -16,6 +16,7 @@
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
+#include "power/lid.h"
 #include "power/power.h"
 #include "render/text.h"
 #include "sessions/sessions.h"
@@ -210,8 +211,12 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 	if (fds[FD_REPEAT].revents & POLLIN) {
 		input_repeat(&app->input);
 	}
-	if ((fds[FD_CLOCK].revents & POLLIN) && clock_update(&app->clock)) {
-		window_mark_dirty(&app->window, UI_CLOCK);
+	if (fds[FD_CLOCK].revents & POLLIN) {
+		if (clock_update(&app->clock)) {
+			window_mark_dirty(&app->window, UI_CLOCK);
+		}
+		// nothing else tells us of a lid closed beside a monitor
+		outputs_set_lid(&app->display.outputs, lid_closed());
 	}
 	if (fds[FD_FIELD].revents & POLLIN) {
 		field_expire(&app->field);

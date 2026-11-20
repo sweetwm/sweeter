@@ -7,9 +7,17 @@ static int64_t size_of(const struct ui_rect *r) {
 	return (int64_t)r->width * r->height;
 }
 
-// the configured output, then the largest, then the leftmost and topmost
+// a laptop's own panel, dark while its lid is closed
+static bool dark(const struct ui_output *output, bool lid_closed) {
+	return lid_closed && (strncmp(output->name, "eDP-", 4) == 0 ||
+				     strncmp(output->name, "LVDS-", 5) == 0);
+}
+
 static bool better(const struct ui_output *a, const struct ui_output *b,
-	const char *main) {
+	const char *main, bool lid_closed) {
+	if (dark(a, lid_closed) != dark(b, lid_closed)) {
+		return !dark(a, lid_closed);
+	}
 	bool a_main = main[0] && strcmp(a->name, main) == 0;
 	bool b_main = main[0] && strcmp(b->name, main) == 0;
 	if (a_main != b_main) {
@@ -54,7 +62,8 @@ static bool spans(const struct ui_output *outputs, size_t count, int32_t width,
 }
 
 size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
-	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area) {
+	bool lid_closed, int32_t width, int32_t height, uint32_t scale,
+	struct ui_rect *area) {
 	*area = (struct ui_rect){0, 0, width, height};
 	int64_t left = 0;
 	int64_t top = 0;
@@ -63,7 +72,7 @@ size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
 	}
 	size_t best = 0;
 	for (size_t i = 1; i < count; i++) {
-		if (better(&outputs[i], &outputs[best], main)) {
+		if (better(&outputs[i], &outputs[best], main, lid_closed)) {
 			best = i;
 		}
 	}

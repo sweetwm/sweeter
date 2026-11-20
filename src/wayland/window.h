@@ -49,6 +49,7 @@ struct window {
 	uint32_t outputs_seen;
 	// where the parts go, logical pixels on the window
 	struct ui_rect area;
+	bool area_on_output;
 	// a failed UI waits for a new size or scale
 	bool ui_failed;
 	struct backdrops backdrops;

@@ -126,7 +126,8 @@ static bool render_parts(
 		window->relayout = true;
 	}
 	if (window->relayout && window->area.width > 0 &&
-		!outputs_settled(window->outputs)) {
+		(window->outputs->count == 0 ||
+			!outputs_settled(window->outputs))) {
 		return false;
 	}
 	*ok = *ok && (!window->relayout || place(window));

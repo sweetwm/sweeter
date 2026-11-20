@@ -228,9 +228,8 @@ void outputs_enter(
 	}
 }
 
-const char *outputs_area(const struct outputs *outputs, const char *main,
-	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area) {
-	struct ui_output on[OUTPUTS_MAX];
+static size_t entered(
+	const struct outputs *outputs, struct ui_output on[OUTPUTS_MAX]) {
 	size_t count = 0;
 	for (size_t i = 0; i < outputs->count; i++) {
 		const struct output *output = &outputs->list[i];
@@ -239,8 +238,22 @@ const char *outputs_area(const struct outputs *outputs, const char *main,
 				.rect = output->rect, .name = output->name};
 		}
 	}
+	return count;
+}
+
+const char *outputs_area(const struct outputs *outputs, const char *main,
+	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area) {
+	struct ui_output on[OUTPUTS_MAX];
+	size_t count = entered(outputs, on);
 	size_t index = ui_area(on, count, main, width, height, scale, area);
 	return index < count ? on[index].name : NULL;
+}
+
+size_t outputs_tiles(const struct outputs *outputs, int32_t width,
+	int32_t height, uint32_t scale, struct ui_rect tiles[OUTPUTS_MAX]) {
+	struct ui_output on[OUTPUTS_MAX];
+	size_t count = entered(outputs, on);
+	return ui_tiles(on, count, width, height, scale, tiles);
 }
 
 void outputs_destroy(struct outputs *outputs) {

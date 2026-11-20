@@ -2,6 +2,7 @@
 #define SWEETGREET_WAYLAND_BACKDROP_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <wayland-util.h>
 
@@ -10,6 +11,7 @@
 struct backdrop;
 struct config;
 struct display;
+struct ui_rect;
 struct worker;
 struct worker_job;
 struct wl_surface;
@@ -24,10 +26,12 @@ struct backdrops {
 
 void backdrops_init(struct backdrops *backdrops);
 
-// starts a job unless the wanted one already fits, sizes are physical
+// starts a job unless the wanted one already fits; sizes and tiles are
+// physical
 void backdrops_want(struct backdrops *backdrops, const struct display *display,
 	const struct config *config, struct worker *worker, int32_t width,
-	int32_t height, uint32_t scale, const struct frost_card *card);
+	int32_t height, uint32_t scale, const struct ui_rect *tiles,
+	size_t tile_count, const struct frost_card *card);
 
 // attaches the wanted background once ready, true when the surface needs
 // a commit

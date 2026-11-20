@@ -131,6 +131,9 @@ struct ui_output {
 size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
 	int32_t width, int32_t height, uint32_t scale, struct ui_rect *area);
 
+size_t ui_tiles(const struct ui_output *outputs, size_t count, int32_t width,
+	int32_t height, uint32_t scale, struct ui_rect *tiles);
+
 // starts the clock when a line of it shows; logs failures
 void ui_content_start(struct ui_content *content, struct clock *clock);
 

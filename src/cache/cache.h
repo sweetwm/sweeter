@@ -9,8 +9,8 @@
 enum {
 	CACHE_KEY_MAX = 256,
 	CACHE_HEADER_SIZE = 8 + 5 * 4,
-	// a window that passes through a size on its way to fullscreen leaves
-	// one
+	// one per output size, and one a window leaves as it passes through a
+	// size on its way to fullscreen
 	CACHE_ENTRIES_MAX = 4,
 	CACHE_VERSION = 1,
 };

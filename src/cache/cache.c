@@ -87,7 +87,7 @@ static size_t header_write(unsigned char *out, const struct cache_key *key,
 	put_u32(out + MAGIC_SIZE, CACHE_VERSION);
 	put_u32(out + MAGIC_SIZE + 4, (uint32_t)image->width);
 	put_u32(out + MAGIC_SIZE + 8, (uint32_t)image->height);
-	put_u32(out + MAGIC_SIZE + 12, (uint32_t)image->stride);
+	put_u32(out + MAGIC_SIZE + 12, (uint32_t)image->width * 4);
 	put_u32(out + MAGIC_SIZE + 16, (uint32_t)key->length);
 	memcpy(out + CACHE_HEADER_SIZE, key->bytes, key->length);
 	return CACHE_HEADER_SIZE + key->length;
@@ -182,15 +182,53 @@ static bool matches(const unsigned char *data, size_t length,
 	       header.version == CACHE_VERSION &&
 	       header.width == (uint32_t)image->width &&
 	       header.height == (uint32_t)image->height &&
-	       header.stride == (uint32_t)image->stride &&
+	       header.stride == (uint32_t)image->width * 4 &&
 	       header.key_length == key->length &&
 	       memcmp(header.key, key->bytes, key->length) == 0;
 }
 
-static size_t pixel_bytes(const struct cache_image *image) {
+static size_t row_bytes(const struct cache_image *image) {
 	assert(image->width > 0 && image->height > 0 &&
 		image->stride / 4 >= image->width);
-	return (size_t)image->stride * (size_t)image->height;
+	return (size_t)image->width * 4;
+}
+
+static size_t pixel_bytes(const struct cache_image *image) {
+	return row_bytes(image) * (size_t)image->height;
+}
+
+static unsigned char *row_of(const struct cache_image *image, int32_t y) {
+	return (unsigned char *)image->pixels +
+	       (size_t)y * (size_t)image->stride;
+}
+
+// the file holds the rows back to back, the image may hold a tile of a
+// wider one
+static bool read_pixels(int fd, const struct cache_image *image, off_t at) {
+	size_t row = row_bytes(image);
+	if ((size_t)image->stride == row) {
+		return read_at(fd, image->pixels, pixel_bytes(image), at);
+	}
+	for (int32_t y = 0; y < image->height; y++) {
+		if (!read_at(fd, row_of(image, y), row,
+			    at + (off_t)(row * (size_t)y))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool write_pixels(int fd, const struct cache_image *image) {
+	size_t row = row_bytes(image);
+	if ((size_t)image->stride == row) {
+		return file_write_all(fd, image->pixels, pixel_bytes(image));
+	}
+	for (int32_t y = 0; y < image->height; y++) {
+		if (!file_write_all(fd, row_of(image, y), row)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 // the header is checked against the expected one, and the length against
@@ -213,7 +251,7 @@ enum cache_result cache_read(int dir, const struct cache_key *key,
 		   (uintmax_t)info.st_size == header_length + pixels &&
 		   read_at(fd, header, header_length, 0) &&
 		   matches(header, header_length, key, image) &&
-		   read_at(fd, image->pixels, pixels, (off_t)header_length);
+		   read_pixels(fd, image, (off_t)header_length);
 	// the mtime orders entries for pruning, so a hit counts as a use
 	if (hit) {
 		futimens(fd, NULL);
@@ -306,8 +344,7 @@ bool cache_write(int dir, const struct cache_key *key,
 	}
 	// a crash after the rename must not leave a full-length entry of zeros
 	bool written = file_write_all(fd, header, header_length) &&
-		       file_write_all(fd, image->pixels, pixel_bytes(image)) &&
-		       fdatasync(fd) == 0;
+		       write_pixels(fd, image) && fdatasync(fd) == 0;
 	if (!written) {
 		fail_errno(error, error_size, temporary);
 	}

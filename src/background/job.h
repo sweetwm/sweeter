@@ -10,7 +10,18 @@
 #include "cache/cache.h"
 #include "config/config.h"
 
-enum { BACKGROUND_ERROR_SIZE = 256 };
+enum {
+	BACKGROUND_ERROR_SIZE = 256,
+	BACKGROUND_TILES_MAX = 16,
+};
+
+// one output's part of the image, physical pixels; tiles never overlap
+struct background_tile {
+	int32_t x;
+	int32_t y;
+	int32_t width;
+	int32_t height;
+};
 
 enum background_result {
 	BACKGROUND_FAILED,
@@ -23,7 +34,8 @@ struct background_job {
 	const struct config *config;
 	uint32_t scale;
 	struct cache_image image;
-	struct cache_key key;
+	struct background_tile tiles[BACKGROUND_TILES_MAX];
+	size_t tile_count;
 	struct frost_card card;
 	struct frost frost;
 	enum background_result result;
@@ -35,10 +47,12 @@ struct background_job {
 void background_key(const struct config *config, int32_t width, int32_t height,
 	uint32_t scale, const struct stat *file, struct cache_key *key);
 
-// main thread, config and the pixels must outlive the job
+// main thread, config and the pixels must outlive the job; each tile is
+// drawn on its own, and tiles of one size share one drawing
 void background_job_init(struct background_job *job,
 	const struct config *config, const struct cache_image *image,
-	uint32_t scale, const struct frost_card *card);
+	const struct background_tile *tiles, size_t tile_count, uint32_t scale,
+	const struct frost_card *card);
 
 // the same without the cache, on the calling thread, as the preview does;
 // target is RGB24

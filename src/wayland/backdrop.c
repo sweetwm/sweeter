@@ -8,6 +8,10 @@
 #include "log.h"
 #include "wayland/buffer.h"
 #include "wayland/display.h"
+#include "wayland/outputs.h"
+
+_Static_assert(
+	(int)BACKGROUND_TILES_MAX >= (int)OUTPUTS_MAX, "a tile per output");
 
 struct backdrop {
 	// in retired
@@ -44,17 +48,42 @@ void backdrops_init(struct backdrops *backdrops) {
 	wl_list_init(&backdrops->retired);
 }
 
+static bool same_tiles(const struct background_job *job,
+	const struct background_tile *tiles, size_t count) {
+	if (job->tile_count != count) {
+		return false;
+	}
+	for (size_t i = 0; i < count; i++) {
+		const struct background_tile *a = &job->tiles[i];
+		const struct background_tile *b = &tiles[i];
+		if (a->x != b->x || a->y != b->y || a->width != b->width ||
+			a->height != b->height) {
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool fits(const struct backdrop *backdrop, int32_t width, int32_t height,
-	uint32_t scale, const struct frost_card *card) {
+	uint32_t scale, const struct background_tile *tiles, size_t tile_count,
+	const struct frost_card *card) {
 	return backdrop && backdrop->width == width &&
 	       backdrop->height == height && backdrop->scale == scale &&
+	       same_tiles(&backdrop->job, tiles, tile_count) &&
 	       frost_card_equal(&backdrop->job.card, card);
 }
 
 void backdrops_want(struct backdrops *backdrops, const struct display *display,
 	const struct config *config, struct worker *worker, int32_t width,
-	int32_t height, uint32_t scale, const struct frost_card *card) {
-	if (fits(backdrops->wanted, width, height, scale, card)) {
+	int32_t height, uint32_t scale, const struct ui_rect *rects,
+	size_t tile_count, const struct frost_card *card) {
+	struct background_tile tiles[BACKGROUND_TILES_MAX];
+	for (size_t i = 0; i < tile_count; i++) {
+		tiles[i] = (struct background_tile){rects[i].x, rects[i].y,
+			rects[i].width, rects[i].height};
+	}
+	if (fits(backdrops->wanted, width, height, scale, tiles, tile_count,
+		    card)) {
 		return;
 	}
 	if (backdrops->wanted != backdrops->shown) {
@@ -90,7 +119,8 @@ void backdrops_want(struct backdrops *backdrops, const struct display *display,
 		.height = height,
 		.stride = width * 4,
 	};
-	background_job_init(&backdrop->job, config, &image, scale, card);
+	background_job_init(
+		&backdrop->job, config, &image, tiles, tile_count, scale, card);
 	backdrop->working = true;
 	worker_submit(worker, &backdrop->job.base);
 	backdrops->wanted = backdrop;
@@ -129,8 +159,9 @@ static void loaded(struct backdrops *backdrops, struct backdrop *backdrop) {
 		log_warn("background: %s", job->error);
 		backdrops->cache_warned = true;
 	}
-	log_info("background %dx%d %s in %.1f ms", backdrop->width,
-		backdrop->height,
+	log_info("background %dx%d in %zu tile%s %s in %.1f ms",
+		backdrop->width, backdrop->height, job->tile_count,
+		job->tile_count == 1 ? "" : "s",
 		job->result == BACKGROUND_CACHED ? "read from the cache"
 						 : "drawn",
 		job->elapsed_ms);

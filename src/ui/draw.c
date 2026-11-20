@@ -1,5 +1,6 @@
 #include <math.h>
 
+#include "background/frost.h"
 #include "config/config.h"
 #include "log.h"
 #include "render/text.h"
@@ -58,8 +59,28 @@ void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
 	cairo_stroke(cr);
 }
 
-// the panel below the avatar's overhang, its border inside the edge
-static void draw_card(struct ui *ui, cairo_t *cr, int32_t width) {
+// the background blurred under the glass, when it was made for this place
+static void draw_frost(const struct ui *ui, cairo_t *cr,
+	const struct ui_rect *rect, double top, double bottom) {
+	const struct frost *frost = ui->content->frost;
+	struct frost_card card;
+	ui_frost_card(rect, ui->scale, &card);
+	if (!frost || !frost_card_equal(&frost->card, &card)) {
+		return;
+	}
+	cairo_save(cr);
+	ui_rounded(cr, 0, top, card.width, bottom, card.radius);
+	cairo_clip(cr);
+	cairo_set_source_surface(cr, frost->image, frost->x - card.x,
+		frost->y - scale_physical(ui->scale, rect->y));
+	cairo_paint(cr);
+	cairo_restore(cr);
+}
+
+// the panel below the avatar's overhang over its frost, its border inside
+// the edge
+static void draw_card(
+	struct ui *ui, cairo_t *cr, const struct ui_rect *rect, int32_t width) {
 	const struct config *config = ui->content->config;
 	uint32_t scale = ui->scale;
 	double s = scale_factor(scale);
@@ -67,6 +88,7 @@ static void draw_card(struct ui *ui, cairo_t *cr, int32_t width) {
 	double bottom = scale_physical(
 		scale, ui_theme.card_overhang + ui_theme.card_height);
 	double radius = ui_theme.card_radius * s;
+	draw_frost(ui, cr, rect, top, bottom);
 	ui_rounded(cr, 0, top, width, bottom, radius);
 	ui_set_source(cr, config->theme.panel, 1);
 	cairo_fill(cr);
@@ -87,7 +109,7 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	} else if (part == UI_MENU) {
 		ui_draw_menu(ui, cr, rect);
 	} else {
-		draw_card(ui, cr, width);
+		draw_card(ui, cr, rect, width);
 		if (!ui_draw_card(ui, cr, rect)) {
 			return false;
 		}

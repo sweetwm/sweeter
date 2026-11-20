@@ -49,26 +49,46 @@ static enum file_result read_all(int fd, size_t size, char **data,
 	return FILE_OK;
 }
 
-// O_NONBLOCK so a FIFO at the path cannot hang the greeter, it is then refused
+// O_NONBLOCK so a FIFO at the path cannot hang the greeter; it is then refused
+enum file_result file_open(const char *path, size_t max, int *fd,
+	struct stat *info, char *error, size_t error_size) {
+	*fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+	if (*fd < 0) {
+		return errno == ENOENT ? FILE_MISSING
+				       : fail_errno(error, error_size, errno);
+	}
+	if (fstat(*fd, info) != 0 || !S_ISREG(info->st_mode)) {
+		snprintf(error, error_size, "not a regular file");
+	} else if ((uintmax_t)info->st_size > max) {
+		snprintf(error, error_size, "larger than %zu bytes", max);
+	} else {
+		return FILE_OK;
+	}
+	close(*fd);
+	*fd = -1;
+	return FILE_FAILED;
+}
+
+enum file_result file_read_open(int fd, const struct stat *info, char **data,
+	size_t *length, char *error, size_t error_size) {
+	*data = NULL;
+	*length = 0;
+	return read_all(
+		fd, (size_t)info->st_size, data, length, error, error_size);
+}
+
 enum file_result file_read(const char *path, size_t max, char **data,
 	size_t *length, char *error, size_t error_size) {
 	*data = NULL;
 	*length = 0;
-	int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
-	if (fd < 0) {
-		return errno == ENOENT ? FILE_MISSING
-				       : fail_errno(error, error_size, errno);
-	}
+	int fd = -1;
 	struct stat info;
-	enum file_result result = FILE_FAILED;
-	if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
-		snprintf(error, error_size, "not a regular file");
-	} else if ((uintmax_t)info.st_size > max) {
-		snprintf(error, error_size, "larger than %zu bytes", max);
-	} else {
-		result = read_all(fd, (size_t)info.st_size, data, length, error,
-			error_size);
+	enum file_result result =
+		file_open(path, max, &fd, &info, error, error_size);
+	if (result == FILE_OK) {
+		result = file_read_open(
+			fd, &info, data, length, error, error_size);
+		close(fd);
 	}
-	close(fd);
 	return result;
 }

@@ -15,6 +15,23 @@ enum {
 	CONFIG_PATH_SIZE = 256,
 	// the status line's text about a refused file
 	CONFIG_NOTICE_SIZE = CONFIG_ERROR_SIZE + 32,
+	CONFIG_BLOBS_MAX = 4,
+};
+
+// background.layered.base takes the first three
+enum background_mode {
+	BACKGROUND_SOLID,
+	BACKGROUND_GRADIENT,
+	BACKGROUND_RADIAL,
+	BACKGROUND_LAYERED,
+	BACKGROUND_IMAGE,
+};
+
+enum background_fit {
+	FIT_FILL,
+	FIT_FIT,
+	FIT_CENTER,
+	FIT_STRETCH,
 };
 
 struct color {
@@ -24,9 +41,52 @@ struct color {
 	uint8_t alpha;
 };
 
+struct config_gradient {
+	struct color top_left;
+	struct color top_right;
+	struct color bottom_left;
+	struct color bottom_right;
+};
+
+// positions and sizes are percent of the output, so circles follow its shape
+struct config_radial {
+	struct color center;
+	struct color edge;
+	int32_t center_x;
+	int32_t center_y;
+	int32_t radius;
+};
+
+// fades from its colour, alpha included, to nothing
+struct config_blob {
+	struct color color;
+	int32_t x;
+	int32_t y;
+	int32_t size;
+};
+
+struct config_image {
+	char path[CONFIG_PATH_SIZE];
+	enum background_fit fit;
+	// percent of black over the image
+	int32_t dim;
+	// logical pixels
+	int32_t blur;
+};
+
 struct config {
 	struct {
+		enum background_mode mode;
+		// the first frame, and what shows around a fitted image
 		struct color color;
+		struct config_gradient gradient;
+		struct config_radial radial;
+		struct {
+			enum background_mode base;
+			int32_t blob_count;
+			struct config_blob blob[CONFIG_BLOBS_MAX];
+		} layered;
+		struct config_image image;
 	} background;
 	struct {
 		bool enabled;
@@ -47,6 +107,10 @@ struct config {
 		// file is found
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
+	struct {
+		// owned by the greeter user; the raster cache is cache/ in it
+		char dir[CONFIG_PATH_SIZE];
+	} state;
 	struct {
 		// the eye that shows a hidden answer; Pango keeps copies of it
 		bool reveal_toggle;

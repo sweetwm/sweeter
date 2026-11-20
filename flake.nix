@@ -27,6 +27,7 @@
           libxkbcommon,
           cairo,
           pango,
+          libjpeg,
         }:
         stdenv.mkDerivation {
           pname = "sweetgreet";
@@ -61,6 +62,7 @@
             libxkbcommon
             cairo
             pango
+            libjpeg
           ];
 
           nativeInstallCheckInputs = [ versionCheckHook ];

@@ -5,8 +5,62 @@
 #   sweetgreet --set background.color=#000000
 
 [background]
-# The background colour, as "#rrggbb"
+# solid, gradient, radial, layered or image
+mode = "layered"
+# The first frame's colour, what shows around and through an image, and the
+# solid mode's colour, as "#rrggbb"
 color = "#23262e"
+
+# Four corners, blended across the screen
+[background.gradient]
+top_left = "#262a35"
+top_right = "#2a2d3a"
+bottom_left = "#2a2d3a"
+bottom_right = "#24262f"
+
+# Positions and the radius in percent of the screen; a radius of 100 reaches
+# the farthest corner
+[background.radial]
+center = "#262935"
+edge = "#1f222b"
+center_x = 50
+center_y = 50
+radius = 100
+
+# A base (solid, gradient or radial) with up to four soft blobs over it. The
+# default is the mockup's scene
+[background.layered]
+base = "radial"
+
+# Each blob fades from its colour, alpha included, to nothing at size percent
+# of the screen from its centre. Listing blobs replaces these three
+[[background.layered.blob]]
+color = "#2c364c"
+x = 18
+y = 22
+size = 30
+
+[[background.layered.blob]]
+color = "#342d4b"
+x = 85
+y = 80
+size = 32
+
+[[background.layered.blob]]
+color = "#253d45"
+x = 75
+y = 15
+size = 25
+
+[background.image]
+# A PNG or JPEG the greeter user can read, as an absolute path
+path = ""
+# fill, fit, center or stretch
+fit = "fill"
+# Percent of black over the image
+dim = 35
+# Blur in logical pixels; 0 for none
+blur = 24
 
 [clock]
 enabled = true
@@ -34,6 +88,11 @@ default = ""
 # The session to start when no session file is found, as a desktop entry
 # Exec line, for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
 command = ""
+
+[state]
+# The greeter user's own directory; the background cache goes in cache/
+# inside it. Empty for no cache
+dir = "/var/cache/sweetgreet"
 
 [input]
 # The eye in the field that shows a hidden answer as typed. Shown text goes

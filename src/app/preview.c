@@ -5,6 +5,8 @@
 #include "accounts/avatar.h"
 #include "accounts/user.h"
 #include "app/app.h"
+#include "background/frost.h"
+#include "background/job.h"
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "input/secret.h"
@@ -40,12 +42,40 @@ static int32_t logical(int32_t physical, uint32_t scale) {
 			 scale);
 }
 
+// the background as the worker would draw it, NULL with the base colour
+static cairo_surface_t *paint_background(const struct ui_content *content,
+	const struct preview *preview, struct frost *frost) {
+	struct ui_rect card;
+	struct frost_card spec;
+	if (!ui_place(content, UI_CARD, logical(preview->width, preview->scale),
+		    logical(preview->height, preview->scale), preview->scale,
+		    &card)) {
+		return NULL;
+	}
+	ui_frost_card(&card, preview->scale, &spec);
+	cairo_surface_t *surface = cairo_image_surface_create(
+		CAIRO_FORMAT_RGB24, preview->width, preview->height);
+	char error[256] = "out of memory";
+	if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS ||
+		!background_paint(content->config, preview->scale, &spec,
+			surface, frost, error, sizeof error)) {
+		log_warn("background: %s; keeping the base colour", error);
+		cairo_surface_destroy(surface);
+		return NULL;
+	}
+	return surface;
+}
+
 static bool draw(cairo_t *cr, const struct ui_content *content,
-	const struct preview *preview) {
+	cairo_surface_t *background, const struct preview *preview) {
 	struct color base = content->config->background.color;
 	cairo_set_source_rgb(
 		cr, base.red / 255.0, base.green / 255.0, base.blue / 255.0);
 	cairo_paint(cr);
+	if (background) {
+		cairo_set_source_surface(cr, background, 0, 0);
+		cairo_paint(cr);
+	}
 	struct ui *ui = ui_create(content, preview->scale);
 	if (!ui) {
 		return false;
@@ -60,12 +90,12 @@ static bool draw(cairo_t *cr, const struct ui_content *content,
 	return ok && cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 }
 
-static int write_png(
-	const struct ui_content *content, const struct preview *preview) {
+static int write_png(const struct ui_content *content,
+	cairo_surface_t *background, const struct preview *preview) {
 	cairo_surface_t *surface = cairo_image_surface_create(
 		CAIRO_FORMAT_ARGB32, preview->width, preview->height);
 	cairo_t *cr = cairo_create(surface);
-	bool drawn = draw(cr, content, preview);
+	bool drawn = draw(cr, content, background, preview);
 	cairo_destroy(cr);
 	cairo_status_t status =
 		drawn ? cairo_surface_write_to_png(surface, preview->path)
@@ -183,7 +213,13 @@ int app_preview(const struct config *config, const char *notice,
 		.notice = notice,
 	};
 	ui_content_start(&content, &clock);
-	int status = write_png(&content, preview);
+	struct frost frost = {0};
+	cairo_surface_t *background =
+		paint_background(&content, preview, &frost);
+	content.frost = frost.image ? &frost : NULL;
+	int status = write_png(&content, background, preview);
+	frost_finish(&frost);
+	cairo_surface_destroy(background);
 	clock_stop(&clock);
 	avatar_finish(&avatar);
 	secret_destroy(secret);

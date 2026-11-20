@@ -1,3 +1,4 @@
+#include "background/frost.h"
 #include "config/config.h"
 #include "input/input.h"
 #include "sessions/sessions.h"
@@ -179,4 +180,34 @@ struct ui_field ui_field_place(int32_t width, bool eye) {
 	f.text_left = f.box.x + t->field_pad_left + t->icon_size +
 		      t->field_gap + t->text_inset;
 	return f;
+}
+
+// the same arithmetic as the card's own drawing, so the two line up to the
+// pixel: the part's corner is whole, and each offset is rounded on its own
+void ui_frost_card(
+	const struct ui_rect *rect, uint32_t scale, struct frost_card *card) {
+	const struct ui_theme *t = &ui_theme;
+	double s = scale_factor(scale);
+	int32_t left = scale_physical(scale, rect->x);
+	int32_t top = scale_physical(scale, rect->y);
+	int32_t width = scale_physical(scale, rect->width);
+	int32_t overhang = scale_physical(scale, t->card_overhang);
+	double avatar = scale_physical(scale, t->avatar_size) / 2.0;
+	*card = (struct frost_card){
+		.x = left,
+		.y = top + overhang,
+		.width = width,
+		.height = scale_physical(
+				  scale, t->card_overhang + t->card_height) -
+			  overhang,
+		.radius = t->card_radius * s,
+		.avatar_x = left + width / 2.0,
+		.avatar_y = top + avatar,
+		.avatar_radius = avatar,
+		.sigma = t->frost_sigma * s,
+		.card_shadow = {t->card_shadow_y * s, t->card_shadow_sigma * s,
+			t->shadow_alpha},
+		.avatar_shadow = {t->avatar_shadow_y * s,
+			t->avatar_shadow_sigma * s, t->shadow_alpha},
+	};
 }

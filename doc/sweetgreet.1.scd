@@ -31,9 +31,9 @@ sweetgreet - graphical greeter for greetd
 *sweetgreet* is a login screen for *greetd*(1). greetd runs it inside a
 Wayland compositor, for example _cage -s -- sweetgreet_.
 
-It shows the clock and the date over *background.color*, and a card with the
-user's picture, full name and login name, the field, the session selector
-and one status line.
+It shows the clock and the date over the background, and a frosted card with
+the user's picture, full name and login name, the field, the session
+selector and one status line.
 When *accounts.default* is empty, the field first asks for the login name.
 Then each prompt greetd sends shows in the field and takes the next answer
 and Enter, or a click on the arrow button. A hidden answer shows as dots; the
@@ -73,7 +73,7 @@ After a refused answer the field is outlined for a moment, and an empty Enter
 does nothing until then.
 
 The picture is _/var/lib/AccountsService/icons/LOGIN_, else
-*accounts.avatar_dir*/_LOGIN_, as a PNG. Without one the card shows the full
+*accounts.avatar_dir*/_LOGIN_, as a PNG or JPEG. Without one the card shows the full
 name's first letter.
 
 # OPTIONS
@@ -95,6 +95,15 @@ logged and ignored; it never stops the greeter from starting.
 *--color* _HEX_
 	Same as *--set background.color=*_HEX_.
 
+*--image* _PATH_
+	Same as *--set background.image.path=*_PATH_.
+
+*--dim* _PERCENT_
+	Same as *--set background.image.dim=*_PERCENT_.
+
+*--blur* _PIXELS_
+	Same as *--set background.image.blur=*_PIXELS_.
+
 *--user* _LOGIN_
 	Same as *--set accounts.default=*_LOGIN_.
 
@@ -103,10 +112,12 @@ logged and ignored; it never stops the greeter from starting.
 
 *--check*
 	Report problems with the configuration, the flags, *GREETD_SOCK*,
-	*accounts.avatar_dir* and the sessions, and list the sessions found,
-	then exit. Exits 1 if the configuration file or a flag was refused, if
-	*GREETD_SOCK* is set but is not a socket, if *accounts.avatar_dir* is
-	set but is not a directory, or if *session.default* names no session
+	*accounts.avatar_dir*, *state.dir*, the background image and the
+	sessions, and list the sessions found, then exit. Exits 1 if the
+	configuration file or a flag was refused, if *GREETD_SOCK* is set but is
+	not a socket, if *accounts.avatar_dir* or *state.dir* is set but is not
+	a directory, if the _image_ background is missing, unreadable, too
+	large or not a PNG or JPEG, or if *session.default* names no session
 	found. An unset *GREETD_SOCK* is fine: greetd sets it only for the
 	greeter.
 

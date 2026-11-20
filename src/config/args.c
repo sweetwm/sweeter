@@ -19,6 +19,9 @@ const char args_usage[] =
 	"  --set KEY=VALUE   Set any config key, e.g. "
 	"background.color=#000000\n"
 	"  --color HEX       Same as --set background.color=HEX\n"
+	"  --image PATH      Same as --set background.image.path=PATH\n"
+	"  --dim PERCENT     Same as --set background.image.dim=PERCENT\n"
+	"  --blur PIXELS     Same as --set background.image.blur=PIXELS\n"
 	"  --user LOGIN      Same as --set accounts.default=LOGIN\n"
 	"  --session NAME    Same as --set session.default=NAME\n"
 	"  --check           Report problems with the config, then exit\n"
@@ -44,6 +47,9 @@ struct alias {
 
 static const struct alias aliases[] = {
 	{"--color", "background.color"},
+	{"--image", "background.image.path"},
+	{"--dim", "background.image.dim"},
+	{"--blur", "background.image.blur"},
 	{"--user", "accounts.default"},
 	{"--session", "session.default"},
 };

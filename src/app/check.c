@@ -1,7 +1,11 @@
+#include <inttypes.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "app/app.h"
+#include "fs/file.h"
+#include "image/image.h"
 #include "log.h"
 #include "sessions/sessions.h"
 
@@ -42,10 +46,66 @@ static bool avatar_dir_ok(const char *dir) {
 	return true;
 }
 
+// the same read and header checks the worker does, without decoding
+static bool image_ok(const char *path) {
+	if (!path[0]) {
+		log_error("background.image.path is empty");
+		return false;
+	}
+	char error[256] = "";
+	char *data = NULL;
+	size_t length = 0;
+	enum file_result result = file_read(
+		path, IMAGE_FILE_MAX, &data, &length, error, sizeof error);
+	uint32_t width = 0;
+	uint32_t height = 0;
+	enum image_format format =
+		result == FILE_OK ? image_probe((const unsigned char *)data,
+					    length, &width, &height)
+				  : IMAGE_UNKNOWN;
+	free(data);
+	if (result == FILE_MISSING) {
+		log_error("background.image.path %s: no such file", path);
+	} else if (result != FILE_OK) {
+		log_error("background.image.path %s: %s", path, error);
+	} else if (format == IMAGE_UNKNOWN) {
+		log_error("background.image.path %s: not a PNG or JPEG image",
+			path);
+	} else if (!image_fits(width, height)) {
+		image_limit_error(width, height, error, sizeof error);
+		log_error("background.image.path %s: %s", path, error);
+	} else {
+		return true;
+	}
+	return false;
+}
+
+// a missing or unwritable directory only costs the cache, so it warns; who
+// runs --check may not be the greeter user
+static bool state_dir_ok(const char *dir) {
+	struct stat info;
+	if (!dir[0]) {
+		log_info("state.dir is empty; no cache");
+	} else if (stat(dir, &info) != 0) {
+		log_warn("state.dir %s: %m; the greeter tries to create it",
+			dir);
+	} else if (!S_ISDIR(info.st_mode)) {
+		log_error("state.dir %s is not a directory", dir);
+		return false;
+	} else if (access(dir, W_OK) != 0) {
+		log_warn("state.dir %s is not writable by this user", dir);
+	}
+	return true;
+}
+
 bool app_check(const struct config *config, bool config_ok) {
 	bool ok = config_ok;
 	ok &= socket_ok();
 	ok &= avatar_dir_ok(config->accounts.avatar_dir);
+	ok &= state_dir_ok(config->state.dir);
+	if (config->background.mode == BACKGROUND_IMAGE) {
+		ok &= image_ok(config->background.image.path);
+	}
 	// none found is logged but not a failure: a build host has none
 	struct sessions sessions;
 	ok &= sessions_load(&sessions, getenv("XDG_DATA_DIRS"),

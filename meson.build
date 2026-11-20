@@ -35,6 +35,16 @@ libm = cc.find_library('m', required: false)
 threads = dependency('threads')
 wayland_client = dependency('wayland-client')
 xkbcommon = dependency('xkbcommon')
+libjpeg = dependency('libjpeg')
+# IJG libjpeg installs the same libjpeg.pc but lacks libjpeg-turbo's extended
+# colour spaces
+cc.has_header_symbol(
+	'jpeglib.h',
+	'JCS_EXT_BGRX',
+	prefix: '#include <stdio.h>',
+	dependencies: libjpeg,
+	required: true,
+)
 # cursor-shape-v1 arrived in 1.32
 wayland_protocols = dependency('wayland-protocols', version: '>= 1.32')
 wayland_scanner = find_program(
@@ -70,6 +80,12 @@ sweetgreet = executable(
 	'src/app/run.c',
 	'src/app/signals.c',
 	'src/app/worker.c',
+	'src/background/blur.c',
+	'src/background/draw.c',
+	'src/background/frost.c',
+	'src/background/job.c',
+	'src/background/wallpaper.c',
+	'src/cache/cache.c',
 	'src/config/args.c',
 	'src/config/load.c',
 	'src/config/parse.c',
@@ -80,6 +96,7 @@ sweetgreet = executable(
 	'src/greetd/request.c',
 	'src/greetd/socket.c',
 	'src/image/image.c',
+	'src/image/jpeg.c',
 	'src/input/compose.c',
 	'src/input/input.c',
 	'src/input/key.c',
@@ -101,9 +118,11 @@ sweetgreet = executable(
 	'src/ui/theme.c',
 	'src/ui/ui.c',
 	'src/utf8.c',
+	'src/wayland/backdrop.c',
 	'src/wayland/buffer.c',
 	'src/wayland/display.c',
 	'src/wayland/panel.c',
+	'src/wayland/parts.c',
 	'src/wayland/pointer.c',
 	'src/wayland/scale.c',
 	'src/wayland/seat.c',
@@ -111,6 +130,7 @@ sweetgreet = executable(
 	include_directories: sweetgreet_inc,
 	dependencies: [
 		cairo,
+		libjpeg,
 		libm,
 		pangocairo,
 		threads,

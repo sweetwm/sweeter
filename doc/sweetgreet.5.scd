@@ -17,17 +17,68 @@ with the defaults and the flags. *sweetgreet --check* reports the problem
 without starting.
 
 Every key can also be set with *--set* _KEY_=_VALUE_, which wins over the
-file.
+file, except the blobs, which are an array of tables.
 
-Booleans are _true_ or _false_. Colours are _"#rrggbb"_ or _"#rrggbbaa"_.
+Booleans are _true_ or _false_. Integers are TOML integers within the range
+given. Colours are _"#rrggbb"_ or _"#rrggbbaa"_.
 Strings are at most 127 bytes of
 UTF-8 without control characters. Paths are empty or absolute, at most 255
 bytes; _~_ means nothing, since the greeter user has no home.
 
 # BACKGROUND
 
+The background is drawn once per screen size, off the main thread, and kept
+in the cache (see *state.dir*). The card is frosted glass over it, with a
+soft shadow. Until the background is ready, and when it cannot be drawn,
+the screen shows *background.color*.
+
+*background.mode*
+	_solid_, _gradient_, _radial_, _layered_ or _image_. Default
+	_"layered"_, a scene of soft colour patches.
+
 *background.color*
-	The background colour. Default _"#23262e"_.
+	The first frame's colour, the _solid_ mode's colour, and what shows
+	around and through an image. Default _"#23262e"_.
+
+*background.gradient.top_left*, *.top_right*, *.bottom_left*, *.bottom_right*
+	The four corners of the _gradient_ mode, blended across the screen.
+	Defaults _"#262a35"_, _"#2a2d3a"_, _"#2a2d3a"_ and _"#24262f"_.
+
+*background.radial.center*, *background.radial.edge*
+	The _radial_ mode's colours. Defaults _"#262935"_ and _"#1f222b"_.
+
+*background.radial.center_x*, *background.radial.center_y*
+	Its centre in percent of the screen's width and height, 0 to 100.
+	Default _50_.
+
+*background.radial.radius*
+	Its radius in percent of the distance to the farthest corner, 1 to 200.
+	Default _100_.
+
+*background.layered.base*
+	The _layered_ mode's base: _solid_, _gradient_ or _radial_. Default
+	_"radial"_.
+
+*[[background.layered.blob]]*
+	Up to four soft patches over the base, each a table with *color*, *x*
+	and *y* (its centre in percent of the screen, 0 to 100) and *size* (its
+	reach in percent, 1 to 100). It fades from its colour, alpha included,
+	to nothing. Listing blobs replaces the default three; a key left out
+	takes _"#3b4a6b"_, _50_, _50_ and _30_. Only in the file.
+
+*background.image.path*
+	The _image_ mode's picture, a PNG or JPEG the greeter user can read, as
+	an absolute path. Default _""_.
+
+*background.image.fit*
+	_fill_ covers the screen, _fit_ shows all of it, _center_ keeps its
+	size, _stretch_ ignores its shape. Default _"fill"_.
+
+*background.image.dim*
+	Percent of black over the picture, 0 to 100. Default _35_.
+
+*background.image.blur*
+	Blur in logical pixels, 0 to 100; 0 for none. Default _24_.
 
 # CLOCK
 
@@ -57,7 +108,8 @@ line.
 *accounts.avatar_dir*
 	A directory of pictures named after each login, tried after
 	_/var/lib/AccountsService/icons/LOGIN_. Each is a PNG, cut to its centre
-	square. The greeter user must be able to read it. Without a picture the
+	square, a PNG or JPEG. The greeter user must be able to read it.
+	Without a picture the
 	card shows the full name's first letter. Default _""_.
 
 # INPUT
@@ -85,6 +137,14 @@ line.
 	exactly. It starts with *XDG_SESSION_TYPE=wayland*. Empty, with no
 	session file, means a login has no session to start. Default _""_.
 
+# STATE
+
+*state.dir*
+	A directory of the greeter user's own. The background cache goes in
+	_cache/_ inside it, made if missing, with at most four entries. An
+	empty value, or a directory the greeter cannot use, means no cache: the
+	background is drawn each start. Default _"/var/cache/sweetgreet"_.
+
 # THEME
 
 *theme.font*
@@ -109,7 +169,8 @@ line.
 	_"#6c7385"_.
 
 *theme.panel*
-	The card's fill, usually see-through. Default _"#282c369e"_.
+	The tint over the card's frosted glass, and the session menu's fill.
+	Default _"#282c369e"_.
 
 *theme.border*
 	The edges of the card, the session selector and its menu. Default

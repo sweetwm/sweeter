@@ -48,6 +48,7 @@ struct app {
 	const struct timespec *start;
 	bool shown;
 	bool ui_shown;
+	bool background_shown;
 	int signal_fd;
 };
 
@@ -102,6 +103,8 @@ static void render(struct app *app) {
 	if (app->shown) {
 		follow(app);
 	}
+	window_show_background(&app->window);
+	app->content.frost = window_frost(&app->window);
 	if (window_render_ui(&app->window, &app->content) && !app->ui_shown) {
 		log_info("first UI frame in %.1f ms", elapsed_ms(app->start));
 		app->ui_shown = true;
@@ -120,11 +123,20 @@ static bool flush(struct wl_display *wl, short *events) {
 	return true;
 }
 
+// a retired background frees its job when collected, so next is read first
 static void collect(struct app *app) {
+	struct worker_job *next = NULL;
 	for (struct worker_job *job = worker_collect(&app->worker); job;
-		job = job->next) {
+		job = next) {
+		next = job->next;
+		bool ready = false;
 		if (job == &app->avatar.job && avatar_collect(&app->avatar)) {
 			window_mark_dirty(&app->window, UI_CARD);
+		} else if (window_collect(&app->window, job, &ready) && ready &&
+			   !app->background_shown) {
+			log_info("background ready in %.1f ms",
+				elapsed_ms(app->start));
+			app->background_shown = true;
 		}
 	}
 }
@@ -240,6 +252,7 @@ int app_run(const struct config *config, const char *notice,
 		.user = &app.user,
 		.avatar = &app.avatar,
 		.sessions = &app.sessions,
+		.worker = &app.worker,
 		.notice = notice,
 	};
 	conversation_init(&app.conversation, config->accounts.default_user,

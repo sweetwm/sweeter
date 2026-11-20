@@ -14,9 +14,12 @@ struct clock;
 struct config;
 struct conversation;
 struct field;
+struct frost;
+struct frost_card;
 struct input;
 struct sessions;
 struct user;
+struct worker;
 
 // each part is its own subsurface, so a clock tick never redraws the card;
 // later parts stack above earlier ones
@@ -57,6 +60,10 @@ struct ui_content {
 	const struct user *user;
 	const struct avatar *avatar;
 	const struct sessions *sessions;
+	// draws the background; NULL in a preview
+	struct worker *worker;
+	// the background blurred under the card, NULL until there is one
+	const struct frost *frost;
 	// a refused config file, empty for none
 	const char *notice;
 };
@@ -104,6 +111,10 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 struct ui *ui_create(const struct ui_content *content, uint32_t scale);
 
 void ui_set_scale(struct ui *ui, uint32_t scale);
+
+// where the card part at rect puts its frost and shadows on the background
+void ui_frost_card(
+	const struct ui_rect *rect, uint32_t scale, struct frost_card *card);
 
 // cr is in physical pixels at the part's top left; rect is where
 // ui_place put the part

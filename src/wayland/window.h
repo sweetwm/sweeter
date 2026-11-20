@@ -6,9 +6,11 @@
 
 #include "config/config.h"
 #include "ui/ui.h"
+#include "wayland/backdrop.h"
 #include "wayland/display.h"
 
 struct panel;
+struct worker_job;
 
 // the fullscreen toplevel, the background it shows and the UI parts on it
 struct window {
@@ -43,6 +45,7 @@ struct window {
 	bool relayout;
 	// a failed UI waits for a new size or scale
 	bool ui_failed;
+	struct backdrops backdrops;
 };
 
 // asks for fullscreen and commits with no buffer
@@ -56,6 +59,16 @@ bool window_render(struct window *window);
 // a part committed
 bool window_render_ui(struct window *window, const struct ui_content *content);
 
+// attaches a background that has become ready, and marks the card for its
+// frost
+void window_show_background(struct window *window);
+
+// the frost under the card, NULL until a background with one is shown
+const struct frost *window_frost(const struct window *window);
+
+// a job the worker handed back; false when it is not the background's
+bool window_collect(struct window *window, struct worker_job *job, bool *ready);
+
 void window_mark_dirty(struct window *window, enum ui_part part);
 
 // places the parts again before the next draw, as when the menu opens
@@ -64,6 +77,12 @@ void window_relayout(struct window *window);
 // what a pointer at (x, y) on surface would press, and the menu row
 enum ui_hit window_hit(const struct window *window,
 	const struct wl_surface *surface, double x, double y, size_t *item);
+
+// the scale in 120ths that the UI is drawn at
+uint32_t window_scale(const struct window *window);
+
+// the parts and the UI, as a failed draw or the teardown needs
+void window_drop_ui(struct window *window);
 
 void window_destroy(struct window *window);
 

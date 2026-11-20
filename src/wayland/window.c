@@ -6,7 +6,6 @@
 #include "log.h"
 #include "viewporter-client-protocol.h"
 #include "wayland/buffer.h"
-#include "wayland/panel.h"
 #include "wayland/scale.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -162,6 +161,7 @@ static bool add_fractional(
 bool window_create(struct window *window, const struct display *display,
 	struct color color) {
 	*window = (struct window){.display = display, .buffer_scale = 1};
+	backdrops_init(&window->backdrops);
 	window->solid = buffer_solid(display->shm, color);
 	if (!window->solid) {
 		return false;
@@ -261,119 +261,30 @@ bool window_render(struct window *window) {
 	return true;
 }
 
-static void drop_ui(struct window *window) {
-	for (int i = 0; i < UI_PARTS; i++) {
-		panel_destroy(window->panels[i]);
-		window->panels[i] = NULL;
-	}
-	ui_destroy(window->ui);
-	window->ui = NULL;
+uint32_t window_scale(const struct window *window) {
+	return effective_scale(window);
 }
 
-static bool create_ui(struct window *window, const struct ui_content *content) {
-	window->ui = ui_create(content, effective_scale(window));
-	if (!window->ui) {
-		return false;
-	}
-	for (int i = 0; i < UI_PARTS; i++) {
-		if (!ui_shows(content, (enum ui_part)i)) {
-			continue;
-		}
-		window->panels[i] = panel_create(
-			window->display, window->surface, (enum ui_part)i);
-		if (!window->panels[i]) {
-			return false;
-		}
-	}
-	window->relayout = true;
-	return true;
-}
-
-// a new panel position takes effect with the window's next commit
-static bool place(struct window *window) {
-	uint32_t scale = effective_scale(window);
-	ui_set_scale(window->ui, scale);
-	bool moved = false;
-	for (int i = 0; i < UI_PARTS; i++) {
-		struct panel *panel = window->panels[i];
-		struct ui_rect rect;
-		if (!panel) {
-			continue;
-		}
-		if (!ui_place(window->ui->content, (enum ui_part)i,
-			    window->shown_width, window->shown_height, scale,
-			    &rect)) {
-			panel_hide(panel);
-		} else if (!panel_place(panel, &rect, scale, &moved)) {
-			return false;
-		}
-	}
-	if (moved) {
+void window_show_background(struct window *window) {
+	if (backdrops_show(&window->backdrops, window->surface)) {
 		wl_surface_commit(window->surface);
-	}
-	window->relayout = false;
-	return true;
-}
-
-static bool render_parts(
-	struct window *window, const struct ui_content *content, bool *ok) {
-	*ok = (window->ui || create_ui(window, content)) &&
-	      (!window->relayout || place(window));
-	bool committed = false;
-	for (int i = 0; *ok && i < UI_PARTS; i++) {
-		if (!window->panels[i]) {
-			continue;
-		}
-		enum panel_result result =
-			panel_render(window->panels[i], window->ui);
-		*ok = result != PANEL_FAILED;
-		committed |= result == PANEL_COMMITTED;
-	}
-	return committed;
-}
-
-bool window_render_ui(struct window *window, const struct ui_content *content) {
-	if (!(window->presented || window->scale_known) || !window->attached ||
-		window->ui_failed || window->shown_width <= 0) {
-		return false;
-	}
-	bool ok = true;
-	bool committed = render_parts(window, content, &ok);
-	if (!ok) {
-		log_error("dropping the UI until the next size or scale "
-			  "change; the background stays");
-		drop_ui(window);
-		window->ui_failed = true;
-	}
-	return committed;
-}
-
-void window_mark_dirty(struct window *window, enum ui_part part) {
-	if (window->panels[part]) {
-		window->panels[part]->dirty = true;
+		// the frost under the card came with it
+		window_mark_dirty(window, UI_CARD);
 	}
 }
 
-void window_relayout(struct window *window) {
-	window->relayout = true;
+const struct frost *window_frost(const struct window *window) {
+	return backdrops_frost(&window->backdrops);
 }
 
-// pointer coordinates on a part are its logical pixels
-enum ui_hit window_hit(const struct window *window,
-	const struct wl_surface *surface, double x, double y, size_t *item) {
-	for (int i = 0; window->ui && i < UI_PARTS; i++) {
-		const struct panel *panel = window->panels[i];
-		if (panel && !panel->hidden && panel->surface == surface) {
-			return ui_hit(window->ui->content, (enum ui_part)i,
-				&panel->rect, x, y, item);
-		}
-	}
-	return UI_HIT_NONE;
+bool window_collect(
+	struct window *window, struct worker_job *job, bool *ready) {
+	return backdrops_collect(&window->backdrops, job, ready);
 }
 
 // the UI and the roles go before their surface, the buffer after it
 void window_destroy(struct window *window) {
-	drop_ui(window);
+	window_drop_ui(window);
 	if (window->first_frame) {
 		wl_callback_destroy(window->first_frame);
 	}
@@ -392,6 +303,7 @@ void window_destroy(struct window *window) {
 	if (window->surface) {
 		wl_surface_destroy(window->surface);
 	}
+	backdrops_finish(&window->backdrops);
 	if (window->solid) {
 		wl_buffer_destroy(window->solid);
 	}

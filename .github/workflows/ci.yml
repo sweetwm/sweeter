@@ -19,7 +19,7 @@ concurrency:
 env:
   PACMAN_DEPS: >-
     base-devel git meson ninja pkgconf clang valgrind
-    wayland wayland-protocols libxkbcommon cairo pango scdoc
+    wayland wayland-protocols libxkbcommon cairo pango libjpeg-turbo scdoc
   PACMAN_LINT_DEPS: >-
     git actionlint shellcheck
 

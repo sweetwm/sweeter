@@ -16,11 +16,32 @@ enum {
 bool image_png_size(const unsigned char *data, size_t length, uint32_t *width,
 	uint32_t *height);
 
+enum image_format {
+	IMAGE_UNKNOWN,
+	IMAGE_PNG,
+	IMAGE_JPEG,
+};
+
+// the size from a JPEG's first frame header, without checking limits
+bool image_jpeg_size(const unsigned char *data, size_t length, uint32_t *width,
+	uint32_t *height);
+
 // within the side and pixel limits every decode checks
 bool image_fits(uint32_t width, uint32_t height);
 
-// a PNG, its header checked against the limits before anything is decoded
+// which limit a size image_fits refused is past
+void image_limit_error(
+	uint32_t width, uint32_t height, char *error, size_t error_size);
+
+enum image_format image_probe(const unsigned char *data, size_t length,
+	uint32_t *width, uint32_t *height);
+
 cairo_surface_t *image_decode(const unsigned char *data, size_t length,
-	char *error, size_t error_size);
+	double fraction, char *error, size_t error_size);
+
+// image_decode with the shorter side at least side where the format can
+// decode smaller
+cairo_surface_t *image_decode_side(const unsigned char *data, size_t length,
+	uint32_t side, char *error, size_t error_size);
 
 #endif

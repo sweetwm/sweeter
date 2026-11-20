@@ -50,8 +50,9 @@ static enum file_result load_source(struct avatar *avatar, int i) {
 	enum file_result result = file_read(avatar->paths[i], IMAGE_FILE_MAX,
 		&data, &length, error, AVATAR_ERROR_SIZE);
 	if (result == FILE_OK) {
-		cairo_surface_t *image = image_decode((unsigned char *)data,
-			length, error, AVATAR_ERROR_SIZE);
+		cairo_surface_t *image =
+			image_decode_side((unsigned char *)data, length,
+				AVATAR_IMAGE_SIZE, error, AVATAR_ERROR_SIZE);
 		avatar->made = image ? square(image) : NULL;
 		if (image && !avatar->made) {
 			snprintf(

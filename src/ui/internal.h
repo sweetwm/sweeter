@@ -24,6 +24,13 @@ struct ui_theme {
 	// the avatar's part above the card's top edge
 	int32_t card_overhang;
 	double card_border;
+	// the glass's blur and the shadows, as sigmas: half the CSS radius
+	double frost_sigma;
+	double card_shadow_y;
+	double card_shadow_sigma;
+	double avatar_shadow_y;
+	double avatar_shadow_sigma;
+	double shadow_alpha;
 	// the share of the spare height above the clock, in tenths
 	int32_t top_share;
 	// the card part, from the avatar's top edge

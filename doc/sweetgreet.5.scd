@@ -138,6 +138,15 @@ line.
 	leftmost. A compositor that puts the window on one output decides
 	itself. Default _""_.
 
+# STATUS
+
+*status.battery*
+	Show the battery's level in the top right corner, on a machine with
+	one, read from the kernel. The level bar turns the warning colour at
+	20 % and the error colour at 10 % while on battery power; a bolt shows
+	while plugged in. A device's own battery, such as a wireless mouse's,
+	never counts. Default _true_.
+
 # SESSION
 
 *session.default*
@@ -217,11 +226,16 @@ line.
 	accent also draws the field's ring and caret. Defaults _"#7aa2f7"_ and
 	_"#9d8cf5"_.
 
+*theme.ok*
+	The battery's level and its bolt. Default _"#9ece6a"_.
+
 *theme.warning*
-	Caps Lock and an ignored configuration file. Default _"#e0af68"_.
+	Caps Lock, an ignored configuration file and a battery at 20 % or
+	less. Default _"#e0af68"_.
 
 *theme.error*
-	A refused answer and greetd's errors. Default _"#f7768e"_.
+	A refused answer, greetd's errors and a battery at 10 % or less.
+	Default _"#f7768e"_.
 
 # EXAMPLE
 

@@ -2,6 +2,7 @@
 #include "background/frost.h"
 #include "config/config.h"
 #include "input/input.h"
+#include "power/battery.h"
 #include "power/power.h"
 #include "sessions/sessions.h"
 #include "ui/internal.h"
@@ -19,6 +20,8 @@ bool ui_shows(const struct ui_content *content, enum ui_part part) {
 		return content->power->count > 0;
 	case UI_HOST:
 		return content->hostname[0] != '\0';
+	case UI_STATUS:
+		return config->status.battery;
 	case UI_CARD:
 	case UI_USERS:
 	case UI_LAYOUT:
@@ -169,6 +172,11 @@ int32_t ui_pill_width(void) {
 	return 2 * t->pill_pad + t->pill_icon + t->pill_gap + t->pill_room;
 }
 
+int32_t ui_status_width(void) {
+	const struct ui_theme *t = &ui_theme;
+	return 2 * t->pill_pad + t->pill_icon + t->status_gap + t->status_room;
+}
+
 // the bottom right corner as in the mockup, the glow's margin outside it,
 // unless the card is there
 static bool place_power(const struct ui_content *content,
@@ -211,26 +219,59 @@ static bool place_users(const struct ui_content *content,
 	return top >= 0 && rect->x + rect->width <= width && clear;
 }
 
-// the top corners as in the mockup, clear of the clock and the card; the
-// layout pill shows only for more than one layout
-static bool place_pill(const struct ui_content *content, enum ui_part part,
-	const struct ui_rect *clock, bool shows_clock,
-	const struct ui_rect *card, int32_t width, int32_t step,
+// what the top corners keep clear of
+struct top {
+	const struct ui_rect *clock;
+	bool shows_clock;
+	const struct ui_rect *card;
+	int32_t width;
+	int32_t step;
+};
+
+// against its outer edge: the hostname's left, the others' right
+static bool pill_fits(const struct top *top, enum ui_part part, int32_t edge,
 	struct ui_rect *rect) {
 	const struct ui_theme *t = &ui_theme;
-	if (part == UI_LAYOUT && content->input->layouts < 2) {
-		return false;
-	}
+	int32_t step = top->step;
+	int32_t want = part == UI_STATUS ? ui_status_width() : ui_pill_width();
 	*rect = (struct ui_rect){
 		.y = snap(t->pill_top, step),
-		.width = round_up(ui_pill_width(), step),
+		.width = round_up(want, step),
 		.height = round_up(t->pill_height, step),
 	};
-	int32_t left = part == UI_HOST ? t->pill_side
-				       : width - t->pill_side - rect->width;
+	int32_t left = part == UI_HOST ? edge : edge - rect->width;
 	rect->x = part == UI_HOST ? snap(left, step) : left / step * step;
-	bool clear = apart(rect, card) && (!shows_clock || apart(rect, clock));
-	return left >= 0 && rect->x + rect->width <= width && clear;
+	return left >= 0 && rect->x + rect->width <= top->width &&
+	       apart(rect, top->card) &&
+	       (!top->shows_clock || apart(rect, top->clock));
+}
+
+static bool place_pill(const struct ui_content *content, enum ui_part part,
+	const struct top *top, struct ui_rect *rect) {
+	const struct ui_theme *t = &ui_theme;
+	struct ui_rect host;
+	bool shows_host = ui_shows(content, UI_HOST) &&
+			  pill_fits(top, UI_HOST, t->pill_side, &host);
+	if (part == UI_HOST) {
+		*rect = host;
+		return shows_host;
+	}
+	struct ui_rect status;
+	int32_t right = top->width - t->pill_side;
+	bool shows_status = ui_shows(content, UI_STATUS) &&
+			    content->battery->count > 0 &&
+			    pill_fits(top, UI_STATUS, right, &status) &&
+			    (!shows_host || apart(&status, &host));
+	if (part == UI_STATUS) {
+		*rect = status;
+		return shows_status;
+	}
+	if (shows_status) {
+		right = status.x - t->pills_gap;
+	}
+	return content->input->layouts >= 2 &&
+	       pill_fits(top, UI_LAYOUT, right, rect) &&
+	       (!shows_host || apart(rect, &host));
 }
 
 static struct ui_rect column_part(const struct column *c, enum ui_part part,
@@ -273,17 +314,10 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 	case UI_POWER:
 		return place_power(content, &card, width, height, step, rect);
 	case UI_HOST:
-		return place_pill(content, part, &clock, c.clock, &card, width,
-			step, rect);
-	case UI_LAYOUT: {
-		// it yields to the hostname
-		struct ui_rect host;
-		return place_pill(content, part, &clock, c.clock, &card, width,
-			       step, rect) &&
-		       !(ui_shows(content, UI_HOST) &&
-			       place_pill(content, UI_HOST, &clock, c.clock,
-				       &card, width, step, &host) &&
-			       !apart(rect, &host));
+	case UI_LAYOUT:
+	case UI_STATUS: {
+		struct top top = {&clock, c.clock, &card, width, step};
+		return place_pill(content, part, &top, rect);
 	}
 	case UI_PARTS:
 		break;

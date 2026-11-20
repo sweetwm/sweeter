@@ -124,4 +124,7 @@ const struct ui_theme ui_theme = {
 	.pill_gap = 10,
 	.pill_size = 15,
 	.pill_room = 160,
+	.pills_gap = 10,
+	.status_gap = 14,
+	.status_room = 48,
 };

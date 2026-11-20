@@ -16,6 +16,7 @@
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
+#include "power/battery.h"
 #include "power/lid.h"
 #include "power/power.h"
 #include "render/text.h"
@@ -37,6 +38,7 @@ enum {
 	FD_FIELD,
 	FD_POWER,
 	FD_WORKER,
+	FD_UEVENT,
 	FD_COUNT,
 };
 
@@ -54,6 +56,9 @@ struct app {
 	struct users users;
 	struct state state;
 	struct power power;
+	struct battery battery;
+	// the kernel's power supply events, -1 without a battery
+	int uevent_fd;
 	char hostname[APP_HOSTNAME_SIZE];
 	struct ui_content content;
 	const struct timespec *start;
@@ -112,6 +117,14 @@ static void follow(struct app *app) {
 	}
 }
 
+// the pill shows only with a battery
+static void show_battery(struct app *app, size_t count) {
+	if ((count == 0) != (app->battery.count == 0)) {
+		window_relayout(&app->window);
+	}
+	window_mark_dirty(&app->window, UI_STATUS);
+}
+
 // drawing from the loop makes a burst of events cost one frame; fonts, the
 // worker and greetd come only once the first frame is out
 static void render(struct app *app) {
@@ -125,6 +138,9 @@ static void render(struct app *app) {
 		const struct config *config = app->content.config;
 		users_load(&app->users, &config->accounts.hide);
 		power_load(&app->power, config);
+		if (config->status.battery) {
+			battery_watch(&app->battery, &app->uevent_fd);
+		}
 		state_load(&app->state, config->state.dir);
 		const char *login = users_initial(&app->users, app->state.user,
 			config->accounts.default_user);
@@ -217,6 +233,11 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 		}
 		// nothing else tells us of a lid closed beside a monitor
 		outputs_set_lid(&app->display.outputs, lid_closed());
+		size_t count = app->battery.count;
+		if (app->content.config->status.battery &&
+			battery_update(&app->battery)) {
+			show_battery(app, count);
+		}
 	}
 	if (fds[FD_FIELD].revents & POLLIN) {
 		field_expire(&app->field);
@@ -228,6 +249,12 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 	}
 	if (fds[FD_WORKER].revents & POLLIN) {
 		collect(app);
+	}
+	if (fds[FD_UEVENT].revents) {
+		size_t count = app->battery.count;
+		if (battery_event(&app->battery, &app->uevent_fd)) {
+			show_battery(app, count);
+		}
 	}
 	if (fds[FD_GREETD].revents) {
 		conversation_ready(&app->conversation, fds[FD_GREETD].revents);
@@ -247,6 +274,7 @@ static int run(struct app *app) {
 		[FD_FIELD] = {.fd = app->field.timer_fd, .events = POLLIN},
 		[FD_POWER] = {.fd = app->power.timer_fd, .events = POLLIN},
 		[FD_WORKER] = {.events = POLLIN},
+		[FD_UEVENT] = {.events = POLLIN},
 	};
 
 	for (;;) {
@@ -259,6 +287,7 @@ static int run(struct app *app) {
 		// a negative fd is skipped, so a lost greetd stays out of poll
 		fds[FD_GREETD].fd = conversation->socket.fd;
 		fds[FD_WORKER].fd = app->worker.fd;
+		fds[FD_UEVENT].fd = app->uevent_fd;
 		fds[FD_GREETD].events = conversation_events(conversation);
 		if (!flush(wl, &fds[FD_WAYLAND].events)) {
 			read_last_error(wl);
@@ -320,6 +349,7 @@ int app_run(const struct config *config, const char *notice,
 		.field = {.timer_fd = -1},
 		.worker = {.fd = -1},
 		.power = {.timer_fd = -1},
+		.uevent_fd = -1,
 		.start = start,
 		.signal_fd = -1,
 	};
@@ -333,6 +363,7 @@ int app_run(const struct config *config, const char *notice,
 		.sessions = &app.sessions,
 		.users = &app.users,
 		.power = &app.power,
+		.battery = &app.battery,
 		.hostname = app.hostname,
 		.worker = &app.worker,
 		.notice = notice,
@@ -365,6 +396,9 @@ int app_run(const struct config *config, const char *notice,
 	clock_stop(&app.clock);
 	if (app.signal_fd >= 0) {
 		close(app.signal_fd);
+	}
+	if (app.uevent_fd >= 0) {
+		close(app.uevent_fd);
 	}
 	return status;
 }

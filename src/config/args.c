@@ -33,14 +33,16 @@ const char args_usage[] =
 	"  --preview-state STATE\n"
 	"                    What --preview shows: idle, typing, revealed,\n"
 	"                    visible, checking, failed, caps, info, error,\n"
-	"                    offline, menu, users, power or confirm\n"
+	"                    offline, menu, users, power, confirm,\n"
+	"                    charging, low or full\n"
 	"                    (default idle)\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
 const char *const preview_state_names[PREVIEW_STATES] = {"idle", "typing",
 	"revealed", "visible", "checking", "failed", "caps", "info", "error",
-	"offline", "menu", "users", "power", "confirm"};
+	"offline", "menu", "users", "power", "confirm", "charging", "low",
+	"full"};
 
 struct alias {
 	const char *flag;

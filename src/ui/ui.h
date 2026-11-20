@@ -10,6 +10,7 @@
 #include "render/text.h"
 
 struct avatar;
+struct battery;
 struct clock;
 struct config;
 struct conversation;
@@ -35,8 +36,10 @@ enum ui_part {
 	// the hostname pill in the top left corner
 	UI_HOST,
 	// the keyboard layout pill in the top right corner, placed only while
-	// the keymap has more than one layout
+	// the keymap has more than one layout, left of the status pill
 	UI_LAYOUT,
+	// the status pill in the top right corner, placed only with a battery
+	UI_STATUS,
 	// the session menu, mapped while open
 	UI_MENU,
 	UI_PARTS,
@@ -77,6 +80,7 @@ struct ui_content {
 	const struct sessions *sessions;
 	const struct users *users;
 	const struct power *power;
+	const struct battery *battery;
 	// plain text, empty for no pill
 	const char *hostname;
 	// draws the background; NULL in a preview
@@ -114,6 +118,7 @@ struct ui {
 	PangoLayout *tip;
 	PangoLayout *host;
 	PangoLayout *layout_name;
+	PangoLayout *battery;
 	// the time's digits at this scale, measured on first draw
 	struct text_digits digits;
 	cairo_surface_t *avatar;

@@ -38,6 +38,9 @@ enum preview_state {
 	PREVIEW_POWER,
 	// shut down hovered and waiting for its second press
 	PREVIEW_CONFIRM,
+	PREVIEW_CHARGING,
+	PREVIEW_LOW,
+	PREVIEW_FULL,
 	PREVIEW_STATES,
 };
 

@@ -70,6 +70,7 @@ static const struct config defaults = {
 		.shutdown = "systemctl poweroff"},
 	.state = {.dir = "/var/cache/sweetgreet"},
 	.input = {.reveal_toggle = true},
+	.status = {.battery = true},
 	.theme =
 		{
 			.font = "Inter, sans-serif",
@@ -82,6 +83,7 @@ static const struct config defaults = {
 			.field = {0x1f, 0x22, 0x29, 0xff},
 			.accent = {0x7a, 0xa2, 0xf7, 0xff},
 			.accent2 = {0x9d, 0x8c, 0xf5, 0xff},
+			.ok = {0x9e, 0xce, 0x6a, 0xff},
 			.warning = {0xe0, 0xaf, 0x68, 0xff},
 			.error = {0xf7, 0x76, 0x8e, 0xff},
 		},
@@ -148,6 +150,7 @@ static const struct config_key keys[] = {
 	KEY("state.dir", CONFIG_PATH, state.dir),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("output.main", CONFIG_STRING, output.main),
+	KEY("status.battery", CONFIG_BOOL, status.battery),
 	KEY("theme.font", CONFIG_STRING, theme.font),
 	KEY("theme.clock_font", CONFIG_STRING, theme.clock_font),
 	KEY("theme.text", CONFIG_COLOR, theme.text),
@@ -158,6 +161,7 @@ static const struct config_key keys[] = {
 	KEY("theme.field", CONFIG_COLOR, theme.field),
 	KEY("theme.accent", CONFIG_COLOR, theme.accent),
 	KEY("theme.accent2", CONFIG_COLOR, theme.accent2),
+	KEY("theme.ok", CONFIG_COLOR, theme.ok),
 	KEY("theme.warning", CONFIG_COLOR, theme.warning),
 	KEY("theme.error", CONFIG_COLOR, theme.error),
 };

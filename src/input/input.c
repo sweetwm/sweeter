@@ -116,13 +116,14 @@ void input_clear(struct input *input) {
 	input->changed = true;
 }
 
-// an empty Enter while a refusal shows would only feed pam_faillock
+// an empty Enter while a refusal shows would only feed pam_faillock; the
+// conversation wipes what it takes
 static void submit(struct input *input) {
 	stop_repeat(input);
 	struct secret *secret = input->secret;
 	if ((secret->length > 0 || !input->field->failed) &&
 		conversation_submit(input->conversation, secret)) {
-		input_clear(input);
+		input->revealed = false;
 	}
 	// a submit may start or end a conversation step either way
 	input->changed = true;

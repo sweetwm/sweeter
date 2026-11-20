@@ -45,10 +45,12 @@ bottom right.
 The login shown at start is the last one that logged in, else
 *accounts.default*, else the first user in the switcher. With none of them,
 or after choosing Other user, the field first asks for the login name.
-Then each prompt greetd sends shows in the field and takes the next answer
-and Enter, or a click on the arrow button. A hidden answer shows as dots; the
-eye shows it as typed. Escape at a prompt cancels it and starts over, and
-goes back to the login name when it was typed. After greetd accepts the
+Then the password and Enter, or a click on the arrow button, start the
+login: greetd is asked only now, so typing, choosing another user or
+pressing Escape before it never counts as a failed login. Any further
+prompt greetd sends shows in the field and takes the next answer and Enter.
+A hidden answer shows as dots; the eye shows it as typed. Escape during a
+login cancels it, and goes back to the login name when it was typed. After greetd accepts the
 session, *sweetgreet* exits and greetd starts the chosen session.
 
 # SESSIONS
@@ -100,10 +102,11 @@ switcher and the power buttons. On the selector, Enter or an arrow key opens the
 typing goes back to the field. On the switcher, the arrow keys move, Enter
 chooses, and typing goes back to the field. On the power buttons the arrow
 keys move and Enter presses. In the menu the arrow keys move, Enter picks a session, and Escape or
-Tab closes it. Escape otherwise cancels a prompt, as above, or clears the
-field.
+Tab closes it. Escape otherwise cancels a login in progress, as above, or
+clears the field.
 
-The status line shows a failed power command, else greetd's latest text,
+The status line shows a failed power command, else greetd's texts of the
+last login, on up to two lines,
 else that Caps Lock is on, else
 that the configuration file was ignored, else why greetd cannot be reached,
 else that no session file was found.

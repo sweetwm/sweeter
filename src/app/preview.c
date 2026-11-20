@@ -122,6 +122,9 @@ static void converse(struct conversation *c, enum preview_state state) {
 	static const char info[] =
 		"Place your finger on the fingerprint reader";
 	static const char refused[] = "Authentication failure";
+	static const char locked[] =
+		"The account is locked due to 3 failed logins. (10 minutes "
+		"left to unlock) Authentication failure";
 	bool login = c->user_length == 0;
 	c->state = login ? CONVERSATION_IDLE : CONVERSATION_PROMPTING;
 	c->prompt = GREETD_PROMPT_SECRET;
@@ -139,7 +142,8 @@ static void converse(struct conversation *c, enum preview_state state) {
 		break;
 	case PREVIEW_FAILED:
 	case PREVIEW_ERROR:
-		snprintf(c->note, sizeof c->note, "%s", refused);
+		snprintf(c->note, sizeof c->note, "%s",
+			state == PREVIEW_ERROR ? locked : refused);
 		c->note_error = true;
 		break;
 	case PREVIEW_OFFLINE:

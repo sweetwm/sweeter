@@ -15,7 +15,8 @@ struct sessions;
 enum { CONVERSATION_TEXT_SIZE = 512 };
 
 enum conversation_state {
-	// no session; the field asks for the login when no user is known
+	// no session; one is created on submit, so nothing waits at a PAM
+	// prompt while the user types; the field asks for the login when none
 	CONVERSATION_IDLE,
 	CONVERSATION_CREATING,
 	// waiting for the user's answer to a visible or secret prompt
@@ -39,8 +40,9 @@ struct conversation {
 	size_t user_length;
 	bool user_typed;
 	bool escaped;
-	bool again;
 	bool refused;
+	// the field's text, held for the first secret prompt and wiped there
+	struct secret *answer;
 	const struct sessions *sessions;
 };
 
@@ -58,16 +60,17 @@ short conversation_events(const struct conversation *conversation);
 // the socket's revents, the state may now be CONVERSATION_STARTED
 void conversation_ready(struct conversation *conversation, short revents);
 
-// Enter: true when the text was taken, and the caller wipes it
+// Enter: true when the text was taken; it is wiped once sent, or held for
+// the first secret prompt while greetd creates the session
 bool conversation_submit(
-	struct conversation *conversation, const struct secret *text);
+	struct conversation *conversation, struct secret *text);
 
 bool conversation_switch(
 	struct conversation *conversation, const char *login, size_t length);
 
 bool conversation_escape(struct conversation *conversation);
 
-// an answer is with greetd, so the field must not change
+// a submit is with greetd, so the field must not change
 bool conversation_checking(const struct conversation *conversation);
 
 bool conversation_visible(const struct conversation *conversation);

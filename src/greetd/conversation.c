@@ -30,12 +30,43 @@ static size_t clean(const struct greetd_reply *reply, char *out) {
 	return length;
 }
 
+static void forget_note(struct conversation *c) {
+	c->note[0] = '\0';
+	c->note_error = false;
+}
+
+// PAM may explain in parts (a lockout, then the time left), so the texts of
+// one conversation join, newest last
 static void note(struct conversation *c, const struct greetd_reply *reply,
 	bool error, const char *fallback) {
-	if (clean(reply, c->note) == 0) {
-		snprintf(c->note, sizeof c->note, "%s", fallback);
+	size_t used = strlen(c->note);
+	size_t at = used > 0 ? used + 1 : 0;
+	if (at + 1 >= sizeof c->note) {
+		return;
 	}
-	c->note_error = error;
+	size_t room = sizeof c->note - 1 - at;
+	size_t length =
+		utf8_line(reply->text, reply->length, c->note + at, room);
+	if (length == 0) {
+		length = utf8_line(
+			fallback, strlen(fallback), c->note + at, room);
+	}
+	if (length == 0) {
+		return;
+	}
+	if (used > 0) {
+		c->note[used] = ' ';
+	}
+	c->note[at + length] = '\0';
+	c->note_error |= error;
+}
+
+// the field's text was typed for a hidden field, so it goes nowhere else
+static void drop_answer(struct conversation *c) {
+	if (c->answer) {
+		secret_clear(c->answer);
+		c->answer = NULL;
+	}
 }
 
 // a prompt reads as a placeholder, so "Password:" shows as "Password"
@@ -50,6 +81,7 @@ static void keep_prompt(
 
 static void lost(struct conversation *c, const char *why) {
 	log_error("lost the connection to greetd: %s", why);
+	drop_answer(c);
 	greetd_socket_close(&c->socket);
 	c->state = CONVERSATION_IDLE;
 	c->offline = "Lost the connection to greetd";
@@ -64,19 +96,15 @@ static void send_request(struct conversation *c, enum conversation_state next) {
 }
 
 static void create(struct conversation *c) {
-	if (!online(c) || c->user_length == 0) {
-		return;
-	}
 	greetd_request_create(c->socket.out, c->user, c->user_length);
 	log_info("creating a session");
 	send_request(c, CONVERSATION_CREATING);
 }
 
-// again: start over at the first prompt once greetd has cancelled, a failed
-// create never does, so an error cannot loop
-static void cancel(struct conversation *c, bool again) {
+// nothing starts over by itself: the next session waits for the next submit
+static void cancel(struct conversation *c) {
 	c->escaped = false;
-	c->again = again;
+	drop_answer(c);
 	greetd_request_cancel(c->socket.out);
 	send_request(c, CONVERSATION_CANCELLING);
 }
@@ -85,7 +113,7 @@ static void no_session(struct conversation *c, const char *why) {
 	log_error("%s", why);
 	snprintf(c->note, sizeof c->note, "No session to start");
 	c->note_error = true;
-	cancel(c, false);
+	cancel(c);
 }
 
 // session.command has no desktop names, so it gets only the type
@@ -115,11 +143,17 @@ static void start(struct conversation *c) {
 	send_request(c, CONVERSATION_STARTING);
 }
 
+static void answer(struct conversation *c, struct secret *text) {
+	greetd_request_answer(c->socket.out, text->bytes, text->length);
+	secret_clear(text);
+	c->answer = NULL;
+	send_request(c, CONVERSATION_ANSWERING);
+}
+
 // a reply to create_session or to an answer
-static void progress(struct conversation *c, const struct greetd_reply *reply,
-	bool answered) {
+static void progress(struct conversation *c, const struct greetd_reply *reply) {
 	if (c->escaped) {
-		cancel(c, true);
+		cancel(c);
 		return;
 	}
 	switch (reply->type) {
@@ -132,6 +166,13 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 			reply);
 		c->prompt = reply->type;
 		keep_prompt(c, reply);
+		// an empty text waits, as a password stack would only count it
+		if (reply->type == GREETD_PROMPT_SECRET && c->answer &&
+			c->answer->length > 0) {
+			answer(c, c->answer);
+			break;
+		}
+		drop_answer(c);
 		c->state = CONVERSATION_PROMPTING;
 		break;
 	// greetd wants these answered with no response
@@ -144,6 +185,7 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 		send_request(c, CONVERSATION_ANSWERING);
 		break;
 	case GREETD_SUCCESS:
+		drop_answer(c);
 		start(c);
 		break;
 	case GREETD_ERROR:
@@ -151,7 +193,7 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 		log_text(LOG_WARN, "greetd refused the login:", reply);
 		note(c, reply, true, "Login failed");
 		c->refused = reply->type == GREETD_AUTH_ERROR;
-		cancel(c, answered);
+		cancel(c);
 		break;
 	}
 }
@@ -166,16 +208,13 @@ static void cancelled(
 	} else {
 		log_text(LOG_INFO, "cancelled the session; greetd said", reply);
 	}
-	if (c->again) {
-		create(c);
-	}
 }
 
 static void handle(struct conversation *c, const struct greetd_reply *reply) {
 	switch (c->state) {
 	case CONVERSATION_CREATING:
 	case CONVERSATION_ANSWERING:
-		progress(c, reply, c->state == CONVERSATION_ANSWERING);
+		progress(c, reply);
 		break;
 	case CONVERSATION_STARTING:
 		if (reply->type == GREETD_SUCCESS) {
@@ -185,7 +224,7 @@ static void handle(struct conversation *c, const struct greetd_reply *reply) {
 			log_text(LOG_ERROR,
 				"greetd could not start the session:", reply);
 			note(c, reply, true, "The session failed to start");
-			cancel(c, false);
+			cancel(c);
 		}
 		break;
 	case CONVERSATION_CANCELLING:
@@ -195,7 +234,7 @@ static void handle(struct conversation *c, const struct greetd_reply *reply) {
 	case CONVERSATION_PROMPTING:
 	case CONVERSATION_STARTED:
 		log_warn("greetd sent a reply to no request; cancelling");
-		cancel(c, false);
+		cancel(c);
 		break;
 	}
 }
@@ -222,7 +261,6 @@ void conversation_connect(struct conversation *conversation, const char *path) {
 		return;
 	}
 	log_info("connected to greetd");
-	create(conversation);
 }
 
 void conversation_finish(struct conversation *conversation) {
@@ -278,7 +316,8 @@ void conversation_ready(struct conversation *conversation, short revents) {
 	}
 }
 
-static bool take_user(struct conversation *c, const struct secret *text) {
+// the login step asks greetd nothing: the session waits for the password
+static bool take_user(struct conversation *c, struct secret *text) {
 	if (text->length == 0) {
 		return false;
 	}
@@ -291,38 +330,37 @@ static bool take_user(struct conversation *c, const struct secret *text) {
 	c->user[text->length] = '\0';
 	c->user_length = text->length;
 	c->user_typed = true;
-	c->note[0] = '\0';
-	create(c);
+	forget_note(c);
+	secret_clear(text);
 	return true;
 }
 
 bool conversation_submit(
-	struct conversation *conversation, const struct secret *text) {
+	struct conversation *conversation, struct secret *text) {
 	struct conversation *c = conversation;
 	if (!online(c)) {
 		log_warn("not connected to greetd; cannot log in");
 		return false;
 	}
 	if (c->state == CONVERSATION_IDLE) {
-		if (c->user_length > 0) {
-			// after a failed create, Enter tries again
-			create(c);
-			return false;
+		if (c->user_length == 0) {
+			return take_user(c, text);
 		}
-		return take_user(c, text);
+		forget_note(c);
+		c->answer = text;
+		create(c);
+		return true;
 	}
 	if (c->state != CONVERSATION_PROMPTING) {
 		return false;
 	}
-	greetd_request_answer(c->socket.out, text->bytes, text->length);
-	c->note[0] = '\0';
-	send_request(c, CONVERSATION_ANSWERING);
+	answer(c, text);
 	return true;
 }
 
 // Escape takes greetd's last text with it, and a typed login
 static void forget_typed_user(struct conversation *c) {
-	c->note[0] = '\0';
+	forget_note(c);
 	if (c->user_typed) {
 		explicit_bzero(c->user, sizeof c->user);
 		c->user_length = 0;
@@ -344,22 +382,20 @@ bool conversation_switch(
 	memcpy(c->user, login, length);
 	c->user_length = length;
 	c->user_typed = false;
-	c->note[0] = '\0';
+	forget_note(c);
+	// an open conversation followed a submit, so its cancel may count
 	switch (c->state) {
-	case CONVERSATION_IDLE:
-		create(c);
-		break;
 	case CONVERSATION_PROMPTING:
-		cancel(c, true);
+		cancel(c);
 		break;
 	// one request at a time: the cancel waits for the reply
 	case CONVERSATION_CREATING:
 	case CONVERSATION_ANSWERING:
 		c->escaped = true;
+		drop_answer(c);
 		break;
+	case CONVERSATION_IDLE:
 	case CONVERSATION_CANCELLING:
-		c->again = true;
-		break;
 	case CONVERSATION_STARTING:
 	case CONVERSATION_STARTED:
 		break;
@@ -370,25 +406,25 @@ bool conversation_switch(
 bool conversation_escape(struct conversation *conversation) {
 	struct conversation *c = conversation;
 	switch (c->state) {
+	// nothing open, so nothing to cancel: a cancel at a PAM prompt counts
+	// as a failed login
 	case CONVERSATION_IDLE:
-		if (!c->user_typed) {
+	case CONVERSATION_CANCELLING:
+		if (!c->user_typed && !c->note[0]) {
 			return false;
 		}
 		forget_typed_user(c);
 		return true;
 	case CONVERSATION_PROMPTING:
 		forget_typed_user(c);
-		cancel(c, true);
+		cancel(c);
 		return true;
 	// one request at a time: the cancel waits for the reply
 	case CONVERSATION_CREATING:
 	case CONVERSATION_ANSWERING:
 		forget_typed_user(c);
 		c->escaped = true;
-		return true;
-	case CONVERSATION_CANCELLING:
-		forget_typed_user(c);
-		c->again = true;
+		drop_answer(c);
 		return true;
 	case CONVERSATION_STARTING:
 	case CONVERSATION_STARTED:
@@ -399,7 +435,8 @@ bool conversation_escape(struct conversation *conversation) {
 
 bool conversation_checking(const struct conversation *conversation) {
 	enum conversation_state state = conversation->state;
-	return state == CONVERSATION_ANSWERING ||
+	return state == CONVERSATION_CREATING ||
+	       state == CONVERSATION_ANSWERING ||
 	       state == CONVERSATION_STARTING || state == CONVERSATION_STARTED;
 }
 

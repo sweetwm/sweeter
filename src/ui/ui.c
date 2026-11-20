@@ -108,6 +108,10 @@ struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
 			return NULL;
 		}
 	}
+	// PAM explains a lockout in two texts, so the status line wraps once
+	pango_layout_set_wrap(ui->status, PANGO_WRAP_WORD_CHAR);
+	pango_layout_set_height(ui->status, -2);
+	pango_layout_set_alignment(ui->status, PANGO_ALIGN_CENTER);
 	set_fonts(ui);
 	return ui;
 }

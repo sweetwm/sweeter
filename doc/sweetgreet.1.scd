@@ -19,11 +19,13 @@ sweetgreet - graphical greeter for greetd
 	The output scale for *--preview*, such as _1.5_. Default _1_.
 
 *--preview-state* _STATE_
-	What the card shows in *--preview*: _idle_, _typing_, _revealed_,
+	What the screen shows in *--preview*: _idle_, _typing_, _revealed_,
 	_visible_ (a visible prompt answered), _checking_, _failed_, _caps_
 	(Caps Lock on), _info_ or _error_ (a text from greetd), _offline_
-	(no greetd), _menu_ (the session menu open) or _users_ (the switcher
-	focused on Other user). Default _idle_.
+	(no greetd), _menu_ (the session menu open), _users_ (the switcher
+	focused on Other user), _power_ (the power buttons focused, with a
+	sample layout pill) or _confirm_ (shut down waiting for its second
+	press). Default _idle_.
 
 *--check* [_options_]
 
@@ -34,7 +36,10 @@ Wayland compositor, for example _cage -s -- sweetgreet_.
 
 It shows the clock and the date over the background, and a frosted card with
 the user's picture, full name and login name, the field, the session
-selector and one status line.
+selector and one status line. The machine's hostname is in the top left
+corner, the keyboard layout in the top right when the keymap has more than
+one, the user switcher in the bottom left and the power buttons in the
+bottom right.
 The login shown at start is the last one that logged in, else
 *accounts.default*, else the first user in the switcher. With none of them,
 or after choosing Other user, the field first asks for the login name.
@@ -76,16 +81,28 @@ remembered in *state.dir*, if the login is one the switcher offers. Each
 user comes back with their own last session, or *session.default* when it
 is gone.
 
+# POWER
+
+The buttons in the bottom right corner suspend, reboot and shut down the
+machine by running *power.suspend*, *power.reboot* and *power.shutdown*
+without a shell. A button whose command is empty or not found is not shown.
+Suspend runs at once; reboot and shut down run on a second press of the same
+button within 4 seconds, and Escape cancels the first. Hovering or focusing
+a button shows what it does. A command that fails or exits with a non-zero
+status shows on the status line until the next key press.
+
 # KEYBOARD
 
-Tab and Shift+Tab move between the field, the session selector and the
-user switcher. On the selector, Enter or an arrow key opens the menu, and
+Tab and Shift+Tab move between the field, the session selector, the user
+switcher and the power buttons. On the selector, Enter or an arrow key opens the menu, and
 typing goes back to the field. On the switcher, the arrow keys move, Enter
-chooses, and typing goes back to the field. In the menu the arrow keys move, Enter picks a session, and Escape or
+chooses, and typing goes back to the field. On the power buttons the arrow
+keys move and Enter presses. In the menu the arrow keys move, Enter picks a session, and Escape or
 Tab closes it. Escape otherwise cancels a prompt, as above, or clears the
 field.
 
-The status line shows greetd's latest text, else that Caps Lock is on, else
+The status line shows a failed power command, else greetd's latest text,
+else that Caps Lock is on, else
 that the configuration file was ignored, else why greetd cannot be reached,
 else that no session file was found.
 After a refused answer the field is outlined for a moment, and an empty Enter
@@ -132,13 +149,13 @@ logged and ignored; it never stops the greeter from starting.
 *--check*
 	Report problems with the configuration, the flags, *GREETD_SOCK*,
 	*accounts.avatar_dir*, *state.dir*, the background image, the
-	sessions, the users and the remembered state, and list the sessions and
-	users found, then exit. Exits 1 if the
+	sessions, the users, the remembered state and the power commands, and
+	list the sessions and users found, then exit. Exits 1 if the
 	configuration file or a flag was refused, if *GREETD_SOCK* is set but is
 	not a socket, if *accounts.avatar_dir* or *state.dir* is set but is not
 	a directory, if the _image_ background is missing, unreadable, too
-	large or not a PNG or JPEG, or if *session.default* names no session
-	found. An unset *GREETD_SOCK* is fine: greetd sets it only for the
+	large or not a PNG or JPEG, if *session.default* names no session
+	found, or if a power command is set but its program is not found. An unset *GREETD_SOCK* is fine: greetd sets it only for the
 	greeter.
 
 *-h*, *--help*
@@ -154,6 +171,9 @@ logged and ignored; it never stops the greeter from starting.
 
 *SIGHUP*
 	Logged and ignored.
+
+*SIGCHLD*
+	Collects a finished power command.
 
 # EXIT STATUS
 

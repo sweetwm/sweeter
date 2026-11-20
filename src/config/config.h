@@ -117,6 +117,12 @@ struct config {
 		char command[CONFIG_COMMAND_SIZE];
 	} session;
 	struct {
+		// Exec lines, run without a shell; empty hides the button
+		char suspend[CONFIG_COMMAND_SIZE];
+		char reboot[CONFIG_COMMAND_SIZE];
+		char shutdown[CONFIG_COMMAND_SIZE];
+	} power;
+	struct {
 		// owned by the greeter user; the raster cache is cache/ in it
 		char dir[CONFIG_PATH_SIZE];
 	} state;

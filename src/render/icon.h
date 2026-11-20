@@ -26,4 +26,17 @@ void icon_chevron(cairo_t *cr, double x, double y, double size, bool up);
 // the switcher's Other user
 void icon_plus(cairo_t *cr, double x, double y, double size);
 
+// the power buttons: suspend, reboot and shut down
+void icon_moon(cairo_t *cr, double x, double y, double size);
+
+void icon_reboot(cairo_t *cr, double x, double y, double size);
+
+void icon_power(cairo_t *cr, double x, double y, double size);
+
+// the hostname pill
+void icon_monitor(cairo_t *cr, double x, double y, double size);
+
+// the keyboard layout pill
+void icon_keyboard(cairo_t *cr, double x, double y, double size);
+
 #endif

@@ -127,3 +127,58 @@ void icon_plus(cairo_t *cr, double x, double y, double size) {
 	cairo_line_to(cr, 19, 12);
 	end(cr);
 }
+
+// <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>; SVG grows
+// the second arc's radius until it reaches both ends
+void icon_moon(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.9);
+	cairo_arc(cr, 12.6435, 11.3565, 8, 0.40382, -1.97462);
+	cairo_arc_negative(cr, 14.75, 9.25, 7.4246, -2.35619, 0.78540);
+	cairo_close_path(cr);
+	end(cr);
+}
+
+// <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>
+void icon_reboot(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.9);
+	cairo_arc_negative(cr, 12.0005, 11.0862, 8, -0.01077, 0.77782);
+	cairo_move_to(cr, 20, 4);
+	cairo_line_to(cr, 20, 11);
+	cairo_line_to(cr, 13, 11);
+	end(cr);
+}
+
+// <path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>
+void icon_power(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.9);
+	cairo_move_to(cr, 12, 3);
+	cairo_line_to(cr, 12, 12);
+	cairo_new_sub_path(cr);
+	cairo_arc_negative(cr, 12, 11.9134, 8, -2.36385, -0.77774);
+	end(cr);
+}
+
+// <rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>
+void icon_monitor(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.8);
+	rounded(cr, 3, 4, 18, 12, 2);
+	cairo_move_to(cr, 8, 20);
+	cairo_line_to(cr, 16, 20);
+	cairo_move_to(cr, 12, 16);
+	cairo_line_to(cr, 12, 20);
+	end(cr);
+}
+
+// <rect x="2" y="6" width="20" height="12" rx="3"/>, a row of round-capped
+// dots for keys and <path d="M8 14h8"/> for the space bar
+void icon_keyboard(cairo_t *cr, double x, double y, double size) {
+	begin(cr, x, y, size, 1.8);
+	rounded(cr, 2, 6, 20, 12, 3);
+	for (int i = 0; i < 4; i++) {
+		cairo_move_to(cr, 6 + 4 * i, 10);
+		cairo_line_to(cr, 6.01 + 4 * i, 10);
+	}
+	cairo_move_to(cr, 8, 14);
+	cairo_line_to(cr, 16, 14);
+	end(cr);
+}

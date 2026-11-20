@@ -144,6 +144,17 @@ line.
 	exactly. It starts with *XDG_SESSION_TYPE=wayland*. Empty, with no
 	session file, means a login has no session to start. Default _""_.
 
+# POWER
+
+*power.suspend*, *power.reboot*, *power.shutdown*
+	The commands behind the power buttons, as desktop entry *Exec* lines
+	split as for *session.command*, run directly without a shell and with
+	the greeter's environment. The program is looked up on *PATH*. An empty
+	value, or a program not found, hides the button. At most 1023 bytes.
+	Defaults _"loginctl suspend"_, _"loginctl reboot"_ and _"loginctl
+	poweroff"_; logind and elogind both provide *loginctl*, and the greeter
+	user needs their permission to run them.
+
 # STATE
 
 *state.dir*

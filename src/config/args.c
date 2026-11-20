@@ -30,15 +30,16 @@ const char args_usage[] =
 	"(default 1920x1080)\n"
 	"  --scale S         Output scale for --preview (default 1)\n"
 	"  --preview-state STATE\n"
-	"                    What the card shows in --preview: idle, typing,\n"
-	"                    revealed, visible, checking, failed, caps, info,\n"
-	"                    error, offline, menu or users (default idle)\n"
+	"                    What --preview shows: idle, typing, revealed,\n"
+	"                    visible, checking, failed, caps, info, error,\n"
+	"                    offline, menu, users, power or confirm\n"
+	"                    (default idle)\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
 const char *const preview_state_names[PREVIEW_STATES] = {"idle", "typing",
 	"revealed", "visible", "checking", "failed", "caps", "info", "error",
-	"offline", "menu", "users"};
+	"offline", "menu", "users", "power", "confirm"};
 
 struct alias {
 	const char *flag;

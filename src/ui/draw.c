@@ -48,6 +48,22 @@ void ui_rounded(cairo_t *cr, double left, double top, double right,
 	cairo_close_path(cr);
 }
 
+void ui_pill(cairo_t *cr, double left, double top, double right, double bottom,
+	uint32_t scale, struct color fill, struct color border) {
+	double radius = (bottom - top) / 2;
+	ui_rounded(cr, left, top, right, bottom, radius);
+	ui_set_source(cr, fill, 1);
+	cairo_fill(cr);
+	// whole pixels, inset by half, so the line stays sharp
+	double line = fmax(1, round(scale_factor(scale)));
+	double in = line / 2;
+	ui_rounded(
+		cr, left + in, top + in, right - in, bottom - in, radius - in);
+	ui_set_source(cr, border, 1);
+	cairo_set_line_width(cr, line);
+	cairo_stroke(cr);
+}
+
 void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
 	uint32_t scale, struct color color) {
 	double glow = round(ui_theme.field_glow * scale_factor(scale));
@@ -110,6 +126,10 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 		ui_draw_menu(ui, cr, rect);
 	} else if (part == UI_USERS) {
 		ui_draw_users(ui, cr, rect);
+	} else if (part == UI_POWER) {
+		ui_draw_power(ui, cr, rect);
+	} else if (part == UI_HOST || part == UI_LAYOUT) {
+		ui_draw_pill(ui, part, cr, rect);
 	} else {
 		draw_card(ui, cr, rect, width);
 		if (!ui_draw_card(ui, cr, rect)) {

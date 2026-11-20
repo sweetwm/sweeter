@@ -8,6 +8,7 @@
 struct conversation;
 struct field;
 struct keyboard;
+struct power;
 struct secret;
 struct sessions;
 struct users;
@@ -20,7 +21,14 @@ enum input_focus {
 	INPUT_FOCUS_FIELD,
 	INPUT_FOCUS_SESSION,
 	INPUT_FOCUS_USERS,
+	INPUT_FOCUS_POWER,
 	INPUT_FOCUSES,
+};
+
+enum {
+	// the button the pointer is on: none
+	INPUT_HOVER_NONE = -1,
+	INPUT_LAYOUT_SIZE = 64,
 };
 
 struct input {
@@ -28,6 +36,7 @@ struct input {
 	const struct field *field;
 	struct sessions *sessions;
 	const struct users *users;
+	struct power *power;
 	struct xkb_context *xkb;
 	struct xkb_compose_table *compose;
 	bool compose_loaded;
@@ -40,12 +49,21 @@ struct input {
 	bool menu_open;
 	size_t highlight;
 	size_t user_highlight;
+	size_t power_highlight;
+	int power_hover;
+	// the keymap's layouts, and the active one's name as plain text
+	uint32_t layouts;
+	char layout[INPUT_LAYOUT_SIZE];
 	// something the card shows changed; the loop takes it
 	bool changed;
 	// the menu opened, closed or moved its highlight
 	bool menu_changed;
 	// the switcher's focus or highlight moved
 	bool users_changed;
+	// the power corner's focus, highlight, hover or confirm changed
+	bool power_changed;
+	// the active layout or the number of layouts changed
+	bool layout_changed;
 	int repeat_fd;
 	struct keyboard *repeat_keyboard;
 	uint32_t repeat_key;
@@ -53,7 +71,7 @@ struct input {
 
 bool input_init(struct input *input, struct conversation *conversation,
 	const struct field *field, struct sessions *sessions,
-	const struct users *users);
+	const struct users *users, struct power *power);
 
 void input_finish(struct input *input);
 
@@ -88,5 +106,10 @@ void input_pick_user(struct input *input, size_t index);
 
 // the switcher's item for the conversation's login
 size_t input_user_shown(const struct input *input);
+
+// the pointer moved onto a power button, or off them with INPUT_HOVER_NONE
+void input_hover_power(struct input *input, int button);
+
+void input_press_power(struct input *input, size_t button);
 
 #endif

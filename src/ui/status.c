@@ -1,6 +1,7 @@
 #include "config/config.h"
 #include "greetd/conversation.h"
 #include "input/input.h"
+#include "power/power.h"
 #include "render/icon.h"
 #include "render/text.h"
 #include "sessions/sessions.h"
@@ -10,6 +11,7 @@
 
 enum status_kind {
 	STATUS_NONE,
+	STATUS_POWER,
 	STATUS_INFO,
 	STATUS_ERROR,
 	STATUS_CAPS_LOCK,
@@ -18,10 +20,18 @@ enum status_kind {
 	STATUS_SESSIONS,
 };
 
-// greetd explains the attempt, Caps Lock fails it, the setup can wait
+// a failed power command answers the last press, greetd explains the
+// attempt, Caps Lock fails it, the setup can wait
 static enum status_kind status(
 	const struct ui_content *content, const char **text) {
+	static const char *const failures[POWER_ACTIONS] = {
+		"Suspend failed", "Reboot failed", "Shut down failed"};
 	const struct conversation *c = content->conversation;
+	enum power_action failed = content->power->failed;
+	if (failed < POWER_ACTIONS) {
+		*text = failures[failed];
+		return STATUS_POWER;
+	}
 	if (c->note[0]) {
 		*text = c->note;
 		return c->note_error ? STATUS_ERROR : STATUS_INFO;
@@ -67,6 +77,7 @@ void ui_draw_status(struct ui *ui, cairo_t *cr, int32_t width) {
 	case STATUS_SESSIONS:
 		color = config->theme.warning;
 		break;
+	case STATUS_POWER:
 	case STATUS_ERROR:
 	case STATUS_OFFLINE:
 		break;

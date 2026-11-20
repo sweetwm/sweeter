@@ -112,6 +112,35 @@ struct ui_theme {
 	int32_t users_label_room;
 	// each user's disc and initial, one after another
 	struct color user_tints[3][2];
+	// the power buttons, from the window's bottom right corner
+	int32_t power_right;
+	int32_t power_bottom;
+	int32_t power_item;
+	int32_t power_gap;
+	int32_t power_icon;
+	// room around the buttons for the focus glow
+	int32_t power_margin;
+	// a hovered, focused or armed button's tint over the panel
+	double power_tint;
+	double power_tint_border;
+	// the tooltip above a button
+	int32_t tip_height;
+	int32_t tip_gap;
+	int32_t tip_size;
+	int32_t tip_pad;
+	// the widest tooltip, which the layout cannot measure
+	int32_t tip_room;
+	// the hostname and layout pills, from the window's top corners
+	int32_t pill_top;
+	int32_t pill_side;
+	int32_t pill_height;
+	// from the pill's edge to the icon, border included
+	int32_t pill_pad;
+	int32_t pill_icon;
+	int32_t pill_gap;
+	int32_t pill_size;
+	// room kept for the label, which the layout cannot measure
+	int32_t pill_room;
 };
 
 extern const struct ui_theme ui_theme;
@@ -134,6 +163,10 @@ void ui_set_source(cairo_t *cr, struct color color, double alpha);
 
 void ui_rounded(cairo_t *cr, double left, double top, double right,
 	double bottom, double radius);
+
+// a pill, or a disc in a square box, with its border inside the edge
+void ui_pill(cairo_t *cr, double left, double top, double right, double bottom,
+	uint32_t scale, struct color fill, struct color border);
 
 // the soft ring around a focused pill, in physical pixels
 void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
@@ -172,6 +205,24 @@ int32_t ui_users_width(size_t count);
 
 enum ui_hit ui_hit_users(const struct ui_content *content,
 	const struct ui_rect *rect, double x, double y, size_t *item);
+
+void ui_draw_power(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
+
+// the buttons' row, without the margin
+int32_t ui_power_buttons(size_t count);
+
+// the part's width for this many buttons
+int32_t ui_power_width(size_t count);
+
+enum ui_hit ui_hit_power(const struct ui_content *content,
+	const struct ui_rect *rect, double x, double y, size_t *item);
+
+// the part's width, the label's room included
+int32_t ui_pill_width(void);
+
+// the hostname or the layout pill
+void ui_draw_pill(struct ui *ui, enum ui_part part, cairo_t *cr,
+	const struct ui_rect *rect);
 
 // the clock part's height for the lines the config shows
 int32_t ui_clock_height(const struct config *config);

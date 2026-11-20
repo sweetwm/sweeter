@@ -82,16 +82,8 @@ void ui_draw_users(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	double right = fmin(scale_physical(scale, rect->width),
 		round(label_left + text + t->users_pad_right * s));
 	double bottom = scale_physical(scale, t->users_height);
-	ui_rounded(cr, 0, 0, right, bottom, bottom / 2);
-	ui_set_source(cr, config->theme.panel, 1);
-	cairo_fill(cr);
-	// whole pixels, inset by half, so the line stays sharp
-	double line = fmax(1, round(s));
-	double in = line / 2;
-	ui_rounded(cr, in, in, right - in, bottom - in, bottom / 2 - in);
-	ui_set_source(cr, config->theme.border, 1);
-	cairo_set_line_width(cr, line);
-	cairo_stroke(cr);
+	ui_pill(cr, 0, 0, right, bottom, scale, config->theme.panel,
+		config->theme.border);
 
 	size_t shown = input_user_shown(input);
 	bool focused = input->focus == INPUT_FOCUS_USERS;

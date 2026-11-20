@@ -12,6 +12,7 @@
 #include "input/input.h"
 #include "input/secret.h"
 #include "log.h"
+#include "power/power.h"
 #include "sessions/sessions.h"
 #include "ui/clock.h"
 #include "ui/field.h"
@@ -150,6 +151,8 @@ static void converse(struct conversation *c, enum preview_state state) {
 	case PREVIEW_CAPS:
 	case PREVIEW_MENU:
 	case PREVIEW_USERS:
+	case PREVIEW_POWER:
+	case PREVIEW_CONFIRM:
 	case PREVIEW_STATES:
 		break;
 	}
@@ -182,8 +185,18 @@ int app_preview(const struct config *config, const char *notice,
 	// the machine's own users, as no state is read
 	struct users users;
 	users_load(&users, &config->accounts.hide);
+	// the buttons a start would show
+	struct power power = {.timer_fd = -1, .failed = POWER_ACTIONS};
+	power_load(&power, config);
+	char hostname[APP_HOSTNAME_SIZE];
+	app_hostname(hostname);
 	bool menu = state == PREVIEW_MENU;
 	bool switcher = state == PREVIEW_USERS;
+	bool buttons = state == PREVIEW_POWER;
+	// the last button, shut down by default
+	if (state == PREVIEW_CONFIRM && power.count > 0) {
+		power.armed = power.count - 1;
+	}
 	struct conversation conversation;
 	conversation_init(&conversation,
 		users_initial(&users, "", config->accounts.default_user),
@@ -193,16 +206,25 @@ int app_preview(const struct config *config, const char *notice,
 		.secret = secret,
 		.sessions = &sessions,
 		.users = &users,
+		.power = &power,
 		.repeat_fd = -1,
 		.revealed = state == PREVIEW_REVEALED,
 		.caps_lock = state == PREVIEW_CAPS,
-		.focus = menu	    ? INPUT_FOCUS_SESSION
-			 : switcher ? INPUT_FOCUS_USERS
-				    : INPUT_FOCUS_FIELD,
+		.focus = menu			      ? INPUT_FOCUS_SESSION
+			 : switcher		      ? INPUT_FOCUS_USERS
+			 : buttons && power.count > 0 ? INPUT_FOCUS_POWER
+						      : INPUT_FOCUS_FIELD,
 		.menu_open = menu && sessions.count > 0,
 		.highlight = sessions.chosen,
 		// Other user, so the glow and the ring show apart
 		.user_highlight = users.count,
+		// the middle button, reboot by default
+		.power_highlight = power.count / 2,
+		.power_hover = state == PREVIEW_CONFIRM && power.count > 0
+				       ? (int)power.count - 1
+				       : INPUT_HOVER_NONE,
+		.layouts = buttons ? 2 : 1,
+		.layout = "English (US)",
 	};
 	converse(&conversation, state);
 	struct field field = {
@@ -224,6 +246,8 @@ int app_preview(const struct config *config, const char *notice,
 		.avatar = &avatar,
 		.sessions = &sessions,
 		.users = &users,
+		.power = &power,
+		.hostname = hostname,
 		.notice = notice,
 	};
 	ui_content_start(&content, &clock);

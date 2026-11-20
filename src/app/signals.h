@@ -6,7 +6,8 @@
 // the signals app_protect blocked, as a signalfd for poll
 bool signals_open(int *fd);
 
-// false when a signal asks the greeter to exit
-bool signals_read(int fd);
+// false when a signal asks the greeter to exit, child is set when a child
+// exited
+bool signals_read(int fd, bool *child);
 
 #endif

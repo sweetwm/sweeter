@@ -346,6 +346,9 @@ enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	if (part == UI_USERS) {
 		return ui_hit_users(content, rect, x, y, item);
 	}
+	if (part == UI_POWER) {
+		return ui_hit_power(content, rect, x, y, item);
+	}
 	if (part != UI_CARD) {
 		return UI_HIT_NONE;
 	}

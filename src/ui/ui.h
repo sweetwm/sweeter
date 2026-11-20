@@ -17,6 +17,7 @@ struct field;
 struct frost;
 struct frost_card;
 struct input;
+struct power;
 struct sessions;
 struct user;
 struct users;
@@ -29,6 +30,13 @@ enum ui_part {
 	UI_CARD,
 	// the user switcher in the bottom left corner
 	UI_USERS,
+	// the power buttons in the bottom right corner, and their tooltip
+	UI_POWER,
+	// the hostname pill in the top left corner
+	UI_HOST,
+	// the keyboard layout pill in the top right corner, placed only while
+	// the keymap has more than one layout
+	UI_LAYOUT,
 	// the session menu, mapped while open
 	UI_MENU,
 	UI_PARTS,
@@ -53,6 +61,8 @@ enum ui_hit {
 	UI_HIT_MENU_ITEM,
 	// item is the user, the list's count for Other user
 	UI_HIT_USER,
+	// item is the button, in the corner's order
+	UI_HIT_POWER,
 };
 
 // what the UI shows, shared by every scale it is drawn at
@@ -66,6 +76,9 @@ struct ui_content {
 	const struct avatar *avatar;
 	const struct sessions *sessions;
 	const struct users *users;
+	const struct power *power;
+	// plain text, empty for no pill
+	const char *hostname;
 	// draws the background; NULL in a preview
 	struct worker *worker;
 	// the background blurred under the card, NULL until there is one
@@ -98,6 +111,9 @@ struct ui {
 	PangoLayout *menu_tag;
 	PangoLayout *user_initial;
 	PangoLayout *user_label;
+	PangoLayout *tip;
+	PangoLayout *host;
+	PangoLayout *layout_name;
 	// the time's digits at this scale, measured on first draw
 	struct text_digits digits;
 	cairo_surface_t *avatar;
@@ -130,7 +146,7 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
 
 // x and y are logical pixels on the part that ui_place put at rect; item is
-// the menu row under a UI_HIT_MENU_ITEM and the user under a UI_HIT_USER
+// the menu row, the user or the button under the hit
 enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 

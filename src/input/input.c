@@ -10,14 +10,16 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
-#include "accounts/users.h"
 #include "greetd/conversation.h"
 #include "input/compose.h"
+#include "input/internal.h"
 #include "input/keyboard.h"
 #include "input/secret.h"
 #include "log.h"
+#include "power/power.h"
 #include "sessions/sessions.h"
 #include "ui/field.h"
+#include "utf8.h"
 
 // through our logger, so its lines look like ours
 __attribute__((format(printf, 3, 0))) static void log_xkb(
@@ -35,12 +37,14 @@ __attribute__((format(printf, 3, 0))) static void log_xkb(
 
 bool input_init(struct input *input, struct conversation *conversation,
 	const struct field *field, struct sessions *sessions,
-	const struct users *users) {
+	const struct users *users, struct power *power) {
 	*input = (struct input){
 		.conversation = conversation,
 		.field = field,
 		.sessions = sessions,
 		.users = users,
+		.power = power,
+		.power_hover = INPUT_HOVER_NONE,
 		.repeat_fd = -1,
 	};
 	// compositor keymaps arrive compiled, so xkb never reads its include
@@ -105,7 +109,7 @@ static void start_repeat(
 	input->repeat_key = key;
 }
 
-static void clear(struct input *input) {
+void input_clear(struct input *input) {
 	stop_repeat(input);
 	secret_clear(input->secret);
 	input->revealed = false;
@@ -118,13 +122,13 @@ static void submit(struct input *input) {
 	struct secret *secret = input->secret;
 	if ((secret->length > 0 || !input->field->failed) &&
 		conversation_submit(input->conversation, secret)) {
-		clear(input);
+		input_clear(input);
 	}
 	// a submit may start or end a conversation step either way
 	input->changed = true;
 }
 
-static void open_menu(struct input *input) {
+void input_open_menu(struct input *input) {
 	if (input->sessions->count > 0) {
 		input->menu_open = true;
 		input->highlight = input->sessions->chosen;
@@ -178,94 +182,6 @@ static bool menu_key(struct input *input, enum key_action action, bool repeat) {
 	return input->highlight != old;
 }
 
-size_t input_user_shown(const struct input *input) {
-	return users_find(input->users, input->conversation->user);
-}
-
-static void set_focus(struct input *input, enum input_focus focus) {
-	if (focus == input->focus) {
-		return;
-	}
-	if (focus == INPUT_FOCUS_USERS) {
-		input->user_highlight = input_user_shown(input);
-	}
-	input->users_changed |=
-		focus == INPUT_FOCUS_USERS || input->focus == INPUT_FOCUS_USERS;
-	input->focus = focus;
-	input->changed = true;
-}
-
-// Tab's order, without the selector when there is no session
-static void move_focus(struct input *input, bool back) {
-	enum input_focus focus = input->focus;
-	do {
-		focus = (enum input_focus)(
-			(focus + (back ? INPUT_FOCUSES - 1 : 1)) %
-			INPUT_FOCUSES);
-	} while (focus == INPUT_FOCUS_SESSION && input->sessions->count == 0);
-	set_focus(input, focus);
-}
-
-void input_pick_user(struct input *input, size_t index) {
-	const struct users *users = input->users;
-	const char *login =
-		index < users->count ? users->list[index].login : "";
-	if (conversation_switch(input->conversation, login, strlen(login))) {
-		clear(input);
-	}
-	set_focus(input, INPUT_FOCUS_FIELD);
-}
-
-// true when the highlight moved, so a held arrow repeats
-static bool users_key(
-	struct input *input, enum key_action action, bool repeat) {
-	size_t old = input->user_highlight;
-	if (action == KEY_LEFT || action == KEY_UP) {
-		input->user_highlight -= old > 0;
-	} else if (action == KEY_RIGHT || action == KEY_DOWN) {
-		input->user_highlight += old < input->users->count;
-	} else if (!repeat) {
-		input_pick_user(input, old);
-	}
-	input->users_changed |= input->user_highlight != old;
-	return input->user_highlight != old;
-}
-
-static bool focus_key(struct input *input, enum key_action action, bool repeat,
-	bool *repeats) {
-	if (action == KEY_NEXT || action == KEY_PREVIOUS) {
-		move_focus(input, action == KEY_PREVIOUS);
-		return true;
-	}
-	if (input->focus == INPUT_FOCUS_FIELD) {
-		return false;
-	}
-	switch (action) {
-	case KEY_SUBMIT:
-	case KEY_UP:
-	case KEY_DOWN:
-	case KEY_LEFT:
-	case KEY_RIGHT:
-		if (input->focus == INPUT_FOCUS_USERS) {
-			*repeats = users_key(input, action, repeat);
-		} else if (action != KEY_LEFT && action != KEY_RIGHT) {
-			open_menu(input);
-		}
-		return true;
-	case KEY_TEXT:
-	case KEY_COMPOSED:
-	case KEY_BACKSPACE:
-		set_focus(input, INPUT_FOCUS_FIELD);
-		return false;
-	case KEY_NONE:
-	case KEY_CLEAR:
-	case KEY_NEXT:
-	case KEY_PREVIOUS:
-		break;
-	}
-	return false;
-}
-
 static bool edits(enum key_action action) {
 	return action == KEY_TEXT || action == KEY_BACKSPACE ||
 	       action == KEY_CLEAR;
@@ -316,7 +232,7 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 	bool repeats = false;
 	if (input->menu_open) {
 		repeats = menu_key(input, action, repeat);
-	} else if (!focus_key(input, action, repeat, &repeats)) {
+	} else if (!input_focus_key(input, action, repeat, &repeats)) {
 		repeats = field_key(input, action, text, repeat);
 	}
 	explicit_bzero(text, sizeof text);
@@ -326,13 +242,18 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 void input_press(struct input *input, struct keyboard *keyboard, uint32_t key) {
 	struct conversation *conversation = input->conversation;
 	bool escape = keyboard_is_escape(keyboard, key);
+	input->changed |= power_dismiss(input->power);
 	if (escape && input->menu_open) {
 		input_close_menu(input);
 		return;
 	}
+	if (escape && power_disarm(input->power)) {
+		input->power_changed = true;
+		return;
+	}
 	// Escape goes back a step, and what was typed goes with it
 	if (escape && conversation_escape(conversation)) {
-		clear(input);
+		input_clear(input);
 		return;
 	}
 	if (conversation_checking(conversation)) {
@@ -373,6 +294,30 @@ void input_repeat(struct input *input) {
 	}
 }
 
+// the keymap's name for the active layout is the compositor's text
+static void follow_layout(struct input *input, struct xkb_state *state) {
+	struct xkb_keymap *keymap = xkb_state_get_keymap(state);
+	xkb_layout_index_t count = xkb_keymap_num_layouts(keymap);
+	xkb_layout_index_t active =
+		xkb_state_serialize_layout(state, XKB_STATE_LAYOUT_EFFECTIVE);
+	const char *name = active < count
+				   ? xkb_keymap_layout_get_name(keymap, active)
+				   : NULL;
+	char layout[INPUT_LAYOUT_SIZE];
+	size_t length =
+		name ? utf8_line(name, strlen(name), layout, sizeof layout - 1)
+		     : 0;
+	layout[length] = '\0';
+	if (length == 0) {
+		snprintf(layout, sizeof layout, "Layout %u", active + 1);
+	}
+	if (count != input->layouts || strcmp(layout, input->layout) != 0) {
+		input->layouts = count;
+		memcpy(input->layout, layout, sizeof layout);
+		input->layout_changed = true;
+	}
+}
+
 // Shift and the like change nothing on screen, so they cost no draw
 void input_status(struct input *input, struct xkb_state *state) {
 	bool caps = xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CAPS,
@@ -381,6 +326,7 @@ void input_status(struct input *input, struct xkb_state *state) {
 		input->caps_lock = caps;
 		input->changed = true;
 	}
+	follow_layout(input, state);
 }
 
 void input_submit(struct input *input) {
@@ -401,6 +347,6 @@ void input_toggle_menu(struct input *input) {
 	if (input->menu_open) {
 		input_close_menu(input);
 	} else if (!conversation_checking(input->conversation)) {
-		open_menu(input);
+		input_open_menu(input);
 	}
 }

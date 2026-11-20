@@ -156,16 +156,16 @@ static void progress(struct conversation *c, const struct greetd_reply *reply,
 	}
 }
 
+// greetd drops the session before it tells the session's worker, so an error
+// still means it is gone: after a refusal that worker has already exited
 static void cancelled(
 	struct conversation *c, const struct greetd_reply *reply) {
 	c->state = CONVERSATION_IDLE;
-	if (reply->type != GREETD_SUCCESS) {
-		log_text(LOG_WARN,
-			"greetd could not cancel the session:", reply);
-		note(c, reply, true, "greetd could not cancel the login");
-		return;
+	if (reply->type == GREETD_SUCCESS) {
+		log_info("cancelled the session");
+	} else {
+		log_text(LOG_INFO, "cancelled the session; greetd said", reply);
 	}
-	log_info("cancelled the session");
 	if (c->again) {
 		create(c);
 	}

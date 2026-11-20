@@ -196,6 +196,41 @@ static void read_last_error(struct wl_display *wl) {
 	errno = error;
 }
 
+// false when a signal asks us to exit
+static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
+	bool child = false;
+	if ((fds[FD_SIGNAL].revents & POLLIN) &&
+		!signals_read(app->signal_fd, &child)) {
+		return false;
+	}
+	// a failure shows on the status line
+	if (child && power_reap(&app->power)) {
+		app->input.changed = true;
+	}
+	if (fds[FD_REPEAT].revents & POLLIN) {
+		input_repeat(&app->input);
+	}
+	if ((fds[FD_CLOCK].revents & POLLIN) && clock_update(&app->clock)) {
+		window_mark_dirty(&app->window, UI_CLOCK);
+	}
+	if (fds[FD_FIELD].revents & POLLIN) {
+		field_expire(&app->field);
+		app->input.changed = true;
+	}
+	if (fds[FD_POWER].revents & POLLIN) {
+		power_expire(&app->power);
+		app->input.power_changed = true;
+	}
+	if (fds[FD_WORKER].revents & POLLIN) {
+		collect(app);
+	}
+	if (fds[FD_GREETD].revents) {
+		conversation_ready(&app->conversation, fds[FD_GREETD].revents);
+		app->input.changed = true;
+	}
+	return true;
+}
+
 static int run(struct app *app) {
 	struct wl_display *wl = app->display.wl;
 	struct conversation *conversation = &app->conversation;
@@ -245,37 +280,8 @@ static int run(struct app *app) {
 			goto lost;
 		}
 
-		bool child = false;
-		if ((fds[FD_SIGNAL].revents & POLLIN) &&
-			!signals_read(app->signal_fd, &child)) {
+		if (!dispatch(app, fds)) {
 			return EXIT_SUCCESS;
-		}
-		// a failure shows on the status line
-		if (child && power_reap(&app->power)) {
-			app->input.changed = true;
-		}
-		if (fds[FD_REPEAT].revents & POLLIN) {
-			input_repeat(&app->input);
-		}
-		if ((fds[FD_CLOCK].revents & POLLIN) &&
-			clock_update(&app->clock)) {
-			window_mark_dirty(&app->window, UI_CLOCK);
-		}
-		if (fds[FD_FIELD].revents & POLLIN) {
-			field_expire(&app->field);
-			app->input.changed = true;
-		}
-		if (fds[FD_POWER].revents & POLLIN) {
-			power_expire(&app->power);
-			app->input.power_changed = true;
-		}
-		if (fds[FD_WORKER].revents & POLLIN) {
-			collect(app);
-		}
-		if (fds[FD_GREETD].revents) {
-			conversation_ready(
-				conversation, fds[FD_GREETD].revents);
-			app->input.changed = true;
 		}
 		// greetd starts the session once we are gone
 		if (conversation->state == CONVERSATION_STARTED) {

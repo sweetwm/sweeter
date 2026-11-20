@@ -111,7 +111,11 @@ else that Caps Lock is on, else
 that the configuration file was ignored, else why greetd cannot be reached,
 else that no session file was found.
 After a refused answer the field is outlined for a moment, and an empty Enter
-does nothing until then.
+does nothing until then. A refusal reads _Wrong password_, _Wrong code_ or
+_Wrong password or code_, or why the account cannot log in (_Too many
+attempts_, _Account expired_, _Password expired_, _Access denied_), else
+_Login failed_. A text from PAM, such as a locked account's, shows before
+it.
 
 The picture is _/var/lib/AccountsService/icons/LOGIN_, else
 *accounts.avatar_dir*/_LOGIN_, as a PNG or JPEG. Without one the card shows the full

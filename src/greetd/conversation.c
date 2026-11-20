@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "greetd/refusal.h"
 #include "input/secret.h"
 #include "log.h"
 #include "sessions/exec.h"
@@ -37,20 +38,15 @@ static void forget_note(struct conversation *c) {
 
 // PAM may explain in parts (a lockout, then the time left), so the texts of
 // one conversation join, newest last
-static void note(struct conversation *c, const struct greetd_reply *reply,
-	bool error, const char *fallback) {
+static void note(
+	struct conversation *c, const char *text, size_t size, bool error) {
 	size_t used = strlen(c->note);
 	size_t at = used > 0 ? used + 1 : 0;
 	if (at + 1 >= sizeof c->note) {
 		return;
 	}
-	size_t room = sizeof c->note - 1 - at;
 	size_t length =
-		utf8_line(reply->text, reply->length, c->note + at, room);
-	if (length == 0) {
-		length = utf8_line(
-			fallback, strlen(fallback), c->note + at, room);
-	}
+		utf8_line(text, size, c->note + at, sizeof c->note - 1 - at);
 	if (length == 0) {
 		return;
 	}
@@ -111,8 +107,8 @@ static void cancel(struct conversation *c) {
 
 static void no_session(struct conversation *c, const char *why) {
 	log_error("%s", why);
-	snprintf(c->note, sizeof c->note, "No session to start");
-	c->note_error = true;
+	forget_note(c);
+	note(c, "No session to start", strlen("No session to start"), true);
 	cancel(c);
 }
 
@@ -147,7 +143,29 @@ static void answer(struct conversation *c, struct secret *text) {
 	greetd_request_answer(c->socket.out, text->bytes, text->length);
 	secret_clear(text);
 	c->answer = NULL;
+	c->answers++;
 	send_request(c, CONVERSATION_ANSWERING);
+}
+
+static const char *wrong(const struct conversation *c) {
+	if (c->note[0] || c->answers == 0) {
+		return "Login failed";
+	}
+	if (c->answers > 1) {
+		return "Wrong password or code";
+	}
+	return c->prompt == GREETD_PROMPT_SECRET ? "Wrong password"
+						 : "Wrong code";
+}
+
+// the log keeps greetd's own text
+static void refused(struct conversation *c, const struct greetd_reply *reply) {
+	log_text(LOG_WARN, "greetd refused the login:", reply);
+	const char *words =
+		greetd_refusal(reply->text, reply->length, wrong(c));
+	note(c, words, strlen(words), true);
+	c->refused = reply->type == GREETD_AUTH_ERROR;
+	cancel(c);
 }
 
 // a reply to create_session or to an answer
@@ -180,7 +198,8 @@ static void progress(struct conversation *c, const struct greetd_reply *reply) {
 	case GREETD_NOTE_ERROR:
 		log_text(reply->type == GREETD_NOTE_INFO ? LOG_INFO : LOG_WARN,
 			"greetd says", reply);
-		note(c, reply, reply->type == GREETD_NOTE_ERROR, "");
+		note(c, reply->text, reply->length,
+			reply->type == GREETD_NOTE_ERROR);
 		greetd_request_answer(c->socket.out, NULL, 0);
 		send_request(c, CONVERSATION_ANSWERING);
 		break;
@@ -190,10 +209,7 @@ static void progress(struct conversation *c, const struct greetd_reply *reply) {
 		break;
 	case GREETD_ERROR:
 	case GREETD_AUTH_ERROR:
-		log_text(LOG_WARN, "greetd refused the login:", reply);
-		note(c, reply, true, "Login failed");
-		c->refused = reply->type == GREETD_AUTH_ERROR;
-		cancel(c);
+		refused(c, reply);
 		break;
 	}
 }
@@ -223,7 +239,9 @@ static void handle(struct conversation *c, const struct greetd_reply *reply) {
 		} else {
 			log_text(LOG_ERROR,
 				"greetd could not start the session:", reply);
-			note(c, reply, true, "The session failed to start");
+			static const char failed[] =
+				"The session failed to start";
+			note(c, failed, strlen(failed), true);
 			cancel(c);
 		}
 		break;
@@ -347,6 +365,7 @@ bool conversation_submit(
 			return take_user(c, text);
 		}
 		forget_note(c);
+		c->answers = 0;
 		c->answer = text;
 		create(c);
 		return true;

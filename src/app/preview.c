@@ -117,14 +117,14 @@ static int write_png(const struct ui_content *content,
 	return EXIT_SUCCESS;
 }
 
-// sample texts as greetd and pam_fprintd word them
+// sample texts as the conversation, pam_faillock and pam_fprintd word them
 static void converse(struct conversation *c, enum preview_state state) {
 	static const char info[] =
 		"Place your finger on the fingerprint reader";
-	static const char refused[] = "Authentication failure";
+	static const char refused[] = "Wrong password";
 	static const char locked[] =
 		"The account is locked due to 3 failed logins. (10 minutes "
-		"left to unlock) Authentication failure";
+		"left to unlock) Login failed";
 	bool login = c->user_length == 0;
 	c->state = login ? CONVERSATION_IDLE : CONVERSATION_PROMPTING;
 	c->prompt = GREETD_PROMPT_SECRET;

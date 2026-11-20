@@ -93,6 +93,7 @@ sweetgreet = executable(
 	'src/config/schema.c',
 	'src/fs/file.c',
 	'src/greetd/conversation.c',
+	'src/greetd/refusal.c',
 	'src/greetd/reply.c',
 	'src/greetd/request.c',
 	'src/greetd/socket.c',

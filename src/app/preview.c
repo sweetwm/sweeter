@@ -4,6 +4,7 @@
 
 #include "accounts/avatar.h"
 #include "accounts/user.h"
+#include "accounts/users.h"
 #include "app/app.h"
 #include "background/frost.h"
 #include "background/job.h"
@@ -148,6 +149,7 @@ static void converse(struct conversation *c, enum preview_state state) {
 	case PREVIEW_REVEALED:
 	case PREVIEW_CAPS:
 	case PREVIEW_MENU:
+	case PREVIEW_USERS:
 	case PREVIEW_STATES:
 		break;
 	}
@@ -177,20 +179,31 @@ int app_preview(const struct config *config, const char *notice,
 	struct sessions sessions;
 	sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
 		config->session.command, config->session.default_session);
+	// the machine's own users, as no state is read
+	struct users users;
+	users_load(&users, &config->accounts.hide);
 	bool menu = state == PREVIEW_MENU;
+	bool switcher = state == PREVIEW_USERS;
+	struct conversation conversation;
+	conversation_init(&conversation,
+		users_initial(&users, "", config->accounts.default_user),
+		&sessions);
 	struct input input = {
+		.conversation = &conversation,
 		.secret = secret,
 		.sessions = &sessions,
+		.users = &users,
 		.repeat_fd = -1,
 		.revealed = state == PREVIEW_REVEALED,
 		.caps_lock = state == PREVIEW_CAPS,
-		.focus = menu ? INPUT_FOCUS_SESSION : INPUT_FOCUS_FIELD,
+		.focus = menu	    ? INPUT_FOCUS_SESSION
+			 : switcher ? INPUT_FOCUS_USERS
+				    : INPUT_FOCUS_FIELD,
 		.menu_open = menu && sessions.count > 0,
 		.highlight = sessions.chosen,
+		// Other user, so the glow and the ring show apart
+		.user_highlight = users.count,
 	};
-	struct conversation conversation;
-	conversation_init(
-		&conversation, config->accounts.default_user, &sessions);
 	converse(&conversation, state);
 	struct field field = {
 		.timer_fd = -1,
@@ -210,6 +223,7 @@ int app_preview(const struct config *config, const char *notice,
 		.user = &user,
 		.avatar = &avatar,
 		.sessions = &sessions,
+		.users = &users,
 		.notice = notice,
 	};
 	ui_content_start(&content, &clock);

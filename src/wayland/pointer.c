@@ -109,6 +109,10 @@ static void pointer_button(void *data, struct wl_pointer *wl, uint32_t serial,
 	case UI_HIT_MENU_ITEM:
 		input_choose(input, item);
 		break;
+	case UI_HIT_USER:
+		input_close_menu(input);
+		input_pick_user(input, item);
+		break;
 	case UI_HIT_NONE:
 		input_close_menu(input);
 		break;

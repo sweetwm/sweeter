@@ -95,6 +95,23 @@ struct ui_theme {
 	int32_t tag_height;
 	// the letter tiles, one after another down the menu
 	struct color tiles[5];
+	// the switcher, from the window's bottom left corner
+	int32_t users_left;
+	int32_t users_bottom;
+	int32_t users_height;
+	// from the pill's edge to the first disc, border included
+	int32_t users_pad;
+	int32_t users_pad_right;
+	int32_t users_item;
+	int32_t users_gap;
+	double users_ring;
+	int32_t users_initial_size;
+	int32_t users_label_gap;
+	int32_t users_label_size;
+	// room kept for the label, which the layout cannot measure
+	int32_t users_label_room;
+	// each user's disc and initial, one after another
+	struct color user_tints[3][2];
 };
 
 extern const struct ui_theme ui_theme;
@@ -146,6 +163,14 @@ size_t ui_menu_rows(
 	const struct ui_content *content, int32_t height, size_t *first);
 
 enum ui_hit ui_hit_menu(const struct ui_content *content,
+	const struct ui_rect *rect, double x, double y, size_t *item);
+
+void ui_draw_users(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
+
+// the part's width for this many users
+int32_t ui_users_width(size_t count);
+
+enum ui_hit ui_hit_users(const struct ui_content *content,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 
 // the clock part's height for the lines the config shows

@@ -11,6 +11,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "fs/file.h"
+
 enum {
 	MAGIC_SIZE = 8,
 	NAME_LENGTH = 16,
@@ -232,22 +234,6 @@ enum cache_result cache_read(int dir, const struct cache_key *key,
 	return CACHE_BAD;
 }
 
-static bool write_all(int fd, const void *data, size_t length) {
-	const unsigned char *bytes = data;
-	size_t total = 0;
-	while (total < length) {
-		ssize_t n = write(fd, bytes + total, length - total);
-		if (n < 0 && errno == EINTR) {
-			continue;
-		}
-		if (n < 0) {
-			return false;
-		}
-		total += (size_t)n;
-	}
-	return true;
-}
-
 struct entry {
 	char name[NAME_SIZE];
 	struct timespec mtime;
@@ -319,8 +305,8 @@ bool cache_write(int dir, const struct cache_key *key,
 		return fail_errno(error, error_size, temporary);
 	}
 	// a crash after the rename must not leave a full-length entry of zeros
-	bool written = write_all(fd, header, header_length) &&
-		       write_all(fd, image->pixels, pixel_bytes(image)) &&
+	bool written = file_write_all(fd, header, header_length) &&
+		       file_write_all(fd, image->pixels, pixel_bytes(image)) &&
 		       fdatasync(fd) == 0;
 	if (!written) {
 		fail_errno(error, error_size, temporary);

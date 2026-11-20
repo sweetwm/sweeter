@@ -19,6 +19,7 @@ struct frost_card;
 struct input;
 struct sessions;
 struct user;
+struct users;
 struct worker;
 
 // each part is its own subsurface, so a clock tick never redraws the card;
@@ -26,6 +27,8 @@ struct worker;
 enum ui_part {
 	UI_CLOCK,
 	UI_CARD,
+	// the user switcher in the bottom left corner
+	UI_USERS,
 	// the session menu, mapped while open
 	UI_MENU,
 	UI_PARTS,
@@ -48,6 +51,8 @@ enum ui_hit {
 	// the menu's box, which a click leaves open
 	UI_HIT_MENU,
 	UI_HIT_MENU_ITEM,
+	// item is the user, the list's count for Other user
+	UI_HIT_USER,
 };
 
 // what the UI shows, shared by every scale it is drawn at
@@ -60,6 +65,7 @@ struct ui_content {
 	const struct user *user;
 	const struct avatar *avatar;
 	const struct sessions *sessions;
+	const struct users *users;
 	// draws the background; NULL in a preview
 	struct worker *worker;
 	// the background blurred under the card, NULL until there is one
@@ -90,6 +96,8 @@ struct ui {
 	PangoLayout *menu_item;
 	PangoLayout *menu_tile;
 	PangoLayout *menu_tag;
+	PangoLayout *user_initial;
+	PangoLayout *user_label;
 	// the time's digits at this scale, measured on first draw
 	struct text_digits digits;
 	cairo_surface_t *avatar;
@@ -122,7 +130,7 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
 
 // x and y are logical pixels on the part that ui_place put at rect; item is
-// the menu row under a UI_HIT_MENU_ITEM
+// the menu row under a UI_HIT_MENU_ITEM and the user under a UI_HIT_USER
 enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 

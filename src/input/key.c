@@ -59,6 +59,10 @@ enum key_action key_translate(struct xkb_state *state,
 		action = KEY_UP;
 	} else if (sym == XKB_KEY_Down || sym == XKB_KEY_KP_Down) {
 		action = KEY_DOWN;
+	} else if (sym == XKB_KEY_Left || sym == XKB_KEY_KP_Left) {
+		action = KEY_LEFT;
+	} else if (sym == XKB_KEY_Right || sym == XKB_KEY_KP_Right) {
+		action = KEY_RIGHT;
 	}
 	if (action != KEY_NONE) {
 		if (compose) {

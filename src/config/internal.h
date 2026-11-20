@@ -18,6 +18,8 @@ enum config_type {
 	CONFIG_COMMAND,
 	// empty or absolute
 	CONFIG_PATH,
+	// strings, from the config file only
+	CONFIG_LIST,
 };
 
 struct config_key {
@@ -41,6 +43,9 @@ bool config_key_in_table(const char *path, size_t length);
 bool config_key_is_array(const char *path, size_t length);
 
 void config_blobs_reset(struct config *config, int32_t count);
+
+// empties the list a CONFIG_LIST key names, before its items are set
+void config_list_reset(struct config *config, const struct config_key *key);
 
 bool config_key_fail(
 	const struct config_key *key, char *error, size_t error_size);

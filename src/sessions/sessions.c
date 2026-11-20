@@ -167,19 +167,25 @@ static void fall_back(struct sessions *sessions, const char *command) {
 }
 
 // by file name, else by the name the menu shows
-static bool choose(struct sessions *sessions, const char *preferred) {
-	if (!preferred[0]) {
-		return true;
-	}
-	for (int pass = 0; pass < 2; pass++) {
+static bool find(
+	const struct sessions *sessions, const char *name, size_t *index) {
+	for (int pass = 0; name[0] && pass < 2; pass++) {
 		for (size_t i = 0; i < sessions->count; i++) {
 			const struct session *s = &sessions->list[i];
-			if (strcmp(pass == 0 ? s->id : s->entry.name,
-				    preferred) == 0) {
-				sessions->chosen = i;
+			if (strcmp(pass == 0 ? s->id : s->entry.name, name) ==
+				0) {
+				*index = i;
 				return true;
 			}
 		}
+	}
+	return false;
+}
+
+static bool choose(struct sessions *sessions, const char *preferred) {
+	if (!preferred[0] || find(sessions, preferred, &sessions->preferred)) {
+		sessions->chosen = sessions->preferred;
+		return true;
 	}
 	log_warn("session.default \"%s\" is not among the sessions found",
 		preferred);
@@ -221,6 +227,12 @@ bool sessions_load(struct sessions *sessions, const char *data_dirs,
 			  "empty; no session can start");
 	}
 	return choose(sessions, preferred);
+}
+
+void sessions_remembered(struct sessions *sessions, const char *id) {
+	if (!id || !find(sessions, id, &sessions->chosen)) {
+		sessions->chosen = sessions->preferred;
+	}
 }
 
 const struct session *sessions_chosen(const struct sessions *sessions) {

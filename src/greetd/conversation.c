@@ -330,6 +330,43 @@ static void forget_typed_user(struct conversation *c) {
 	}
 }
 
+bool conversation_switch(
+	struct conversation *conversation, const char *login, size_t length) {
+	struct conversation *c = conversation;
+	bool same = !c->user_typed && length == c->user_length &&
+		    memcmp(login, c->user, length) == 0;
+	if (same || length >= sizeof c->user ||
+		c->state == CONVERSATION_STARTING ||
+		c->state == CONVERSATION_STARTED) {
+		return false;
+	}
+	explicit_bzero(c->user, sizeof c->user);
+	memcpy(c->user, login, length);
+	c->user_length = length;
+	c->user_typed = false;
+	c->note[0] = '\0';
+	switch (c->state) {
+	case CONVERSATION_IDLE:
+		create(c);
+		break;
+	case CONVERSATION_PROMPTING:
+		cancel(c, true);
+		break;
+	// one request at a time: the cancel waits for the reply
+	case CONVERSATION_CREATING:
+	case CONVERSATION_ANSWERING:
+		c->escaped = true;
+		break;
+	case CONVERSATION_CANCELLING:
+		c->again = true;
+		break;
+	case CONVERSATION_STARTING:
+	case CONVERSATION_STARTED:
+		break;
+	}
+	return true;
+}
+
 bool conversation_escape(struct conversation *conversation) {
 	struct conversation *c = conversation;
 	switch (c->state) {

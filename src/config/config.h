@@ -16,6 +16,7 @@ enum {
 	// the status line's text about a refused file
 	CONFIG_NOTICE_SIZE = CONFIG_ERROR_SIZE + 32,
 	CONFIG_BLOBS_MAX = 4,
+	CONFIG_LIST_MAX = 16,
 };
 
 // background.layered.base takes the first three
@@ -74,6 +75,12 @@ struct config_image {
 	int32_t blur;
 };
 
+// a TOML array of strings; unused items are zero
+struct config_list {
+	int32_t count;
+	char items[CONFIG_LIST_MAX][CONFIG_STRING_SIZE];
+};
+
 struct config {
 	struct {
 		enum background_mode mode;
@@ -96,6 +103,8 @@ struct config {
 	struct {
 		// the login preselected; empty asks for it
 		char default_user[CONFIG_STRING_SIZE];
+		// logins left out of the user switcher
+		struct config_list hide;
 		// <dir>/<login> after AccountsService; empty for none
 		char avatar_dir[CONFIG_PATH_SIZE];
 	} accounts;

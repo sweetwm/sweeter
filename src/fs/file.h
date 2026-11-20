@@ -1,6 +1,7 @@
 #ifndef SWEETGREET_FS_FILE_H
 #define SWEETGREET_FS_FILE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <sys/stat.h>
 
@@ -21,5 +22,8 @@ enum file_result file_read_open(int fd, const struct stat *info, char **data,
 // a regular file of at most max bytes, NUL-terminated; free *data
 enum file_result file_read(const char *path, size_t max, char **data,
 	size_t *length, char *error, size_t error_size);
+
+// every byte, through short writes and EINTR; errno tells why not
+bool file_write_all(int fd, const void *data, size_t length);
 
 #endif

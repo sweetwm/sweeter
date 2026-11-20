@@ -3,11 +3,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "accounts/users.h"
 #include "app/app.h"
 #include "fs/file.h"
 #include "image/image.h"
 #include "log.h"
 #include "sessions/sessions.h"
+#include "state/state.h"
 
 // unset is fine: greetd sets it for the greeter, not for an admin's shell
 static bool socket_ok(void) {
@@ -115,6 +117,15 @@ bool app_check(const struct config *config, bool config_ok) {
 		log_info("session %s: %s",
 			s->id[0] ? s->id : "(session.command)", s->entry.name);
 	}
+	// passwd logins, never typed ones; an unreadable state only warns
+	struct users users;
+	users_load(&users, &config->accounts.hide);
+	for (size_t i = 0; i < users.count; i++) {
+		log_info(
+			"user %s: %s", users.list[i].login, users.list[i].name);
+	}
+	struct state state;
+	state_load(&state, config->state.dir);
 	if (!ok) {
 		log_error("--check found problems");
 		return false;

@@ -41,11 +41,34 @@ static bool unknown(struct walk *w, size_t length) {
 	return fail(w, "%.*s: unknown key", (int)length, w->path);
 }
 
+// the array replaces the default list
+static bool list(
+	struct walk *w, const struct config_key *key, toml_datum_t datum) {
+	if (datum.type != TOML_ARRAY || datum.u.arr.size > CONFIG_LIST_MAX) {
+		return config_key_fail(key, w->error, w->error_size);
+	}
+	config_list_reset(w->config, key);
+	for (int32_t i = 0; i < datum.u.arr.size; i++) {
+		toml_datum_t item = datum.u.arr.elem[i];
+		if (item.type != TOML_STRING) {
+			return config_key_fail(key, w->error, w->error_size);
+		}
+		if (!config_key_set(w->config, key, 0, item.u.str.ptr,
+			    (size_t)item.u.str.len, w->error, w->error_size)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // TOML booleans and integers go through the setter as text, the same path
 // as a flag
 static bool value(
 	struct walk *w, const struct config_key *key, toml_datum_t datum) {
 	char text[32] = "";
+	if (key->type == CONFIG_LIST) {
+		return list(w, key, datum);
+	}
 	const char *source = text;
 	size_t length = 0;
 	if (key->type == CONFIG_BOOL && datum.type == TOML_BOOLEAN) {

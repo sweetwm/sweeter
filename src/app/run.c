@@ -9,6 +9,7 @@
 
 #include "accounts/avatar.h"
 #include "accounts/user.h"
+#include "accounts/users.h"
 #include "app/signals.h"
 #include "app/worker.h"
 #include "greetd/conversation.h"
@@ -16,6 +17,7 @@
 #include "log.h"
 #include "render/text.h"
 #include "sessions/sessions.h"
+#include "state/state.h"
 #include "ui/clock.h"
 #include "ui/field.h"
 #include "ui/ui.h"
@@ -44,6 +46,8 @@ struct app {
 	struct user user;
 	struct avatar avatar;
 	struct sessions sessions;
+	struct users users;
+	struct state state;
 	struct ui_content content;
 	const struct timespec *start;
 	bool shown;
@@ -67,15 +71,22 @@ static void follow(struct app *app) {
 		field_fail(&app->field);
 		app->input.changed = true;
 	}
-	// the conversation's login is plain text, as the user lookup needs
+	// the conversation's login is plain text, as the user lookup needs;
+	// each login brings back its own last session
 	if (strcmp(c->user, app->user.login) != 0) {
 		user_lookup(&app->user, c->user, c->user_length);
 		avatar_show(&app->avatar, app->user.login);
-		app->input.changed = true;
+		sessions_remembered(
+			&app->sessions, state_session(&app->state, c->user));
+		app->input.changed = app->input.users_changed = true;
 	}
 	if (app->input.changed) {
 		app->input.changed = false;
 		window_mark_dirty(&app->window, UI_CARD);
+	}
+	if (app->input.users_changed) {
+		app->input.users_changed = false;
+		window_mark_dirty(&app->window, UI_USERS);
 	}
 	if (app->input.menu_changed) {
 		app->input.menu_changed = false;
@@ -94,8 +105,13 @@ static void render(struct app *app) {
 		text_prepare();
 		// without it the avatar shows initials
 		worker_start(&app->worker);
-		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
 		const struct config *config = app->content.config;
+		users_load(&app->users, &config->accounts.hide);
+		state_load(&app->state, config->state.dir);
+		const char *login = users_initial(&app->users, app->state.user,
+			config->accounts.default_user);
+		conversation_switch(&app->conversation, login, strlen(login));
+		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
 		sessions_load(&app->sessions, getenv("XDG_DATA_DIRS"),
 			config->session.command,
 			config->session.default_session);
@@ -139,6 +155,17 @@ static void collect(struct app *app) {
 			app->background_shown = true;
 		}
 	}
+}
+
+// only a listed login is remembered, so a typo or a hidden user never is
+static void remember(struct app *app) {
+	const struct conversation *c = &app->conversation;
+	if (users_find(&app->users, c->user) == app->users.count) {
+		return;
+	}
+	const struct session *session = sessions_chosen(&app->sessions);
+	state_remember(&app->state, c->user, session ? session->id : "");
+	state_save(&app->state, app->content.config->state.dir);
 }
 
 // reads what the compositor sent before it closed, such as a protocol error
@@ -225,6 +252,7 @@ static int run(struct app *app) {
 		}
 		// greetd starts the session once we are gone
 		if (conversation->state == CONVERSATION_STARTED) {
+			remember(app);
 			return EXIT_SUCCESS;
 		}
 	}
@@ -252,6 +280,7 @@ int app_run(const struct config *config, const char *notice,
 		.user = &app.user,
 		.avatar = &app.avatar,
 		.sessions = &app.sessions,
+		.users = &app.users,
 		.worker = &app.worker,
 		.notice = notice,
 	};
@@ -262,7 +291,7 @@ int app_run(const struct config *config, const char *notice,
 	int status = EXIT_FAILURE;
 	if (signals_open(&app.signal_fd) && field_init(&app.field) &&
 		input_init(&app.input, &app.conversation, &app.field,
-			&app.sessions) &&
+			&app.sessions, &app.users) &&
 		display_connect(&app.display, &app.input) &&
 		window_create(
 			&app.window, &app.display, config->background.color)) {

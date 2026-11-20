@@ -10,43 +10,50 @@ struct field;
 struct keyboard;
 struct secret;
 struct sessions;
+struct users;
 struct xkb_compose_table;
 struct xkb_context;
 struct xkb_state;
 
-// where Tab has put the keyboard
+// where Tab has put the keyboard, in Tab's order
 enum input_focus {
 	INPUT_FOCUS_FIELD,
 	INPUT_FOCUS_SESSION,
+	INPUT_FOCUS_USERS,
+	INPUT_FOCUSES,
 };
 
 struct input {
 	struct conversation *conversation;
 	const struct field *field;
 	struct sessions *sessions;
+	const struct users *users;
 	struct xkb_context *xkb;
 	struct xkb_compose_table *compose;
 	bool compose_loaded;
 	// what the field holds, the login or an answer
 	struct secret *secret;
-	// a hidden answer shows as typed; off again after each answer
 	bool revealed;
 	bool caps_lock;
 	enum input_focus focus;
 	// the session menu takes every key while open
 	bool menu_open;
 	size_t highlight;
+	size_t user_highlight;
 	// something the card shows changed; the loop takes it
 	bool changed;
 	// the menu opened, closed or moved its highlight
 	bool menu_changed;
+	// the switcher's focus or highlight moved
+	bool users_changed;
 	int repeat_fd;
 	struct keyboard *repeat_keyboard;
 	uint32_t repeat_key;
 };
 
 bool input_init(struct input *input, struct conversation *conversation,
-	const struct field *field, struct sessions *sessions);
+	const struct field *field, struct sessions *sessions,
+	const struct users *users);
 
 void input_finish(struct input *input);
 
@@ -76,5 +83,10 @@ void input_close_menu(struct input *input);
 
 // a session from the menu, which closes
 void input_choose(struct input *input, size_t index);
+
+void input_pick_user(struct input *input, size_t index);
+
+// the switcher's item for the conversation's login
+size_t input_user_shown(const struct input *input);
 
 #endif

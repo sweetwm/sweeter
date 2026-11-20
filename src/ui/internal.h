@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_UI_INTERNAL_H
-#define SWEETGREET_UI_INTERNAL_H
+#ifndef SWEETER_UI_INTERNAL_H
+#define SWEETER_UI_INTERNAL_H
 
 #include <cairo.h>
 #include <stdbool.h>

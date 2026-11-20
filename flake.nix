@@ -1,5 +1,5 @@
 {
-  description = "Sweetgreet greeter for greetd";
+  description = "Sweeter greeter for greetd";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -30,7 +30,7 @@
           libjpeg,
         }:
         stdenv.mkDerivation {
-          pname = "sweetgreet";
+          pname = "sweeter";
           version = builtins.head (
             builtins.match ".*version: '([0-9.]+)'.*" (builtins.readFile ./meson.build)
           );
@@ -70,21 +70,21 @@
 
           meta = {
             description = "Greeter for greetd";
-            homepage = "https://github.com/sweetwm/sweetgreet";
+            homepage = "https://github.com/sweetwm/sweeter";
             license = lib.licenses.gpl3Plus;
-            mainProgram = "sweetgreet";
+            mainProgram = "sweeter";
             platforms = lib.platforms.linux;
           };
         };
     in
     {
       packages = forAllSystems (pkgs: {
-        sweetgreet = pkgs.callPackage package { };
-        default = self.packages.${pkgs.stdenv.hostPlatform.system}.sweetgreet;
+        sweeter = pkgs.callPackage package { };
+        default = self.packages.${pkgs.stdenv.hostPlatform.system}.sweeter;
       });
 
       overlays.default = final: _prev: {
-        sweetgreet = final.callPackage package { };
+        sweeter = final.callPackage package { };
       };
 
       devShells = forAllSystems (pkgs: {

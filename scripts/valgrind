@@ -19,15 +19,15 @@ valgrind \
 	--num-callers=40 \
 	--track-origins=yes \
 	--error-exitcode=125 \
-	./build-valgrind/sweetgreet --check --no-config
+	./build-valgrind/sweeter --check --no-config
 
 # the whole UI draw path, fontconfig and GLib keep process-wide caches, so
 # leaks are left to LeakSanitizer and its suppressions
-preview=$(mktemp -d /tmp/sweetgreet-preview-XXXXXX)
+preview=$(mktemp -d /tmp/sweeter-preview-XXXXXX)
 trap 'rm -rf "$preview"' EXIT
 valgrind \
 	--leak-check=no \
 	--track-origins=yes \
 	--error-exitcode=125 \
-	./build-valgrind/sweetgreet --no-config --preview "$preview/scene.png" \
+	./build-valgrind/sweeter --no-config --preview "$preview/scene.png" \
 	--size 1280x720 --scale 1.5

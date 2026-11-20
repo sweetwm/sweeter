@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_WAYLAND_PANEL_H
-#define SWEETGREET_WAYLAND_PANEL_H
+#ifndef SWEETER_WAYLAND_PANEL_H
+#define SWEETER_WAYLAND_PANEL_H
 
 #include <stdbool.h>
 #include <stdint.h>

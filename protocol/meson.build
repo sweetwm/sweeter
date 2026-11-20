@@ -31,15 +31,15 @@ foreach xml : protocols
 	)
 endforeach
 
-sweetgreet_protocols = static_library(
-	'sweetgreet-protocols',
+sweeter_protocols = static_library(
+	'sweeter-protocols',
 	protocol_src,
 	protocol_headers,
 	dependencies: wayland_client,
 )
 
-sweetgreet_protocols_dep = declare_dependency(
-	link_with: sweetgreet_protocols,
+sweeter_protocols_dep = declare_dependency(
+	link_with: sweeter_protocols,
 	# listing the headers as sources puts their build dir on the include path
 	sources: protocol_headers,
 )

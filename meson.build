@@ -1,5 +1,5 @@
 project(
-	'sweetgreet',
+	'sweeter',
 	'c',
 	version: '0.1.0',
 	license: 'GPL-3.0-or-later',
@@ -13,7 +13,7 @@ project(
 cc = meson.get_compiler('c')
 
 add_project_arguments(
-	'-DSWEETGREET_VERSION="' + meson.project_version() + '"',
+	'-DSWEETER_VERSION="' + meson.project_version() + '"',
 	'-D_GNU_SOURCE',
 	cc.get_supported_arguments(
 		'-Wshadow',
@@ -68,10 +68,10 @@ tomlc17_dep = declare_dependency(
 	),
 )
 
-sweetgreet_inc = include_directories('src')
+sweeter_inc = include_directories('src')
 
-sweetgreet = executable(
-	'sweetgreet',
+sweeter = executable(
+	'sweeter',
 	'src/main.c',
 	'src/accounts/avatar.c',
 	'src/accounts/user.c',
@@ -140,7 +140,7 @@ sweetgreet = executable(
 	'src/wayland/scale.c',
 	'src/wayland/seat.c',
 	'src/wayland/window.c',
-	include_directories: sweetgreet_inc,
+	include_directories: sweeter_inc,
 	dependencies: [
 		cairo,
 		libjpeg,
@@ -150,7 +150,7 @@ sweetgreet = executable(
 		tomlc17_dep,
 		wayland_client,
 		xkbcommon,
-		sweetgreet_protocols_dep,
+		sweeter_protocols_dep,
 	],
 	install: true,
 )

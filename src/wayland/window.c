@@ -193,8 +193,8 @@ bool window_create(
 	xdg_surface_add_listener(
 		window->xdg_surface, &surface_listener, window);
 	xdg_toplevel_add_listener(window->toplevel, &toplevel_listener, window);
-	xdg_toplevel_set_app_id(window->toplevel, "sweetgreet");
-	xdg_toplevel_set_title(window->toplevel, "Sweetgreet");
+	xdg_toplevel_set_app_id(window->toplevel, "sweeter");
+	xdg_toplevel_set_title(window->toplevel, "Sweeter");
 	xdg_toplevel_set_fullscreen(window->toplevel, NULL);
 	wl_surface_commit(window->surface);
 	// no scale event can come, so the UI need not wait for one

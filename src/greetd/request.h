@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_GREETD_REQUEST_H
-#define SWEETGREET_GREETD_REQUEST_H
+#ifndef SWEETER_GREETD_REQUEST_H
+#define SWEETER_GREETD_REQUEST_H
 
 #include <stdbool.h>
 #include <stddef.h>

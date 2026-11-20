@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_ACCOUNTS_AVATAR_H
-#define SWEETGREET_ACCOUNTS_AVATAR_H
+#ifndef SWEETER_ACCOUNTS_AVATAR_H
+#define SWEETER_ACCOUNTS_AVATAR_H
 
 #include <cairo.h>
 #include <limits.h>

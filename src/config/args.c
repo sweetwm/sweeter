@@ -8,9 +8,9 @@
 #include "wayland/scale.h"
 
 const char args_usage[] =
-	"Sweetgreet - a greeter for greetd\n"
+	"Sweeter - a greeter for greetd\n"
 	"\n"
-	"Usage: sweetgreet [OPTIONS]\n"
+	"Usage: sweeter [OPTIONS]\n"
 	"\n"
 	"Options:\n"
 	"  --config PATH     Read the config from PATH instead of\n"

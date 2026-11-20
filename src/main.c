@@ -37,17 +37,17 @@ int main(int argc, char **argv) {
 		return EXIT_SUCCESS;
 	}
 	if (args.action == ARGS_VERSION) {
-		puts("sweetgreet " SWEETGREET_VERSION);
+		puts("sweeter " SWEETER_VERSION);
 		return EXIT_SUCCESS;
 	}
 
 	// dates in the user's language; numbers and parsing stay in C
 	setlocale(LC_TIME, "");
 	if (!log_level_ok) {
-		log_warn("SWEETGREET_LOG is not error, warn, info or debug; "
+		log_warn("SWEETER_LOG is not error, warn, info or debug; "
 			 "using info");
 	}
-	log_info("starting Sweetgreet version=%s", SWEETGREET_VERSION);
+	log_info("starting Sweeter version=%s", SWEETER_VERSION);
 	struct config config;
 	char notice[CONFIG_NOTICE_SIZE];
 	bool config_ok = args.ok;

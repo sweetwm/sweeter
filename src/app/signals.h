@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_APP_SIGNALS_H
-#define SWEETGREET_APP_SIGNALS_H
+#ifndef SWEETER_APP_SIGNALS_H
+#define SWEETER_APP_SIGNALS_H
 
 #include <stdbool.h>
 

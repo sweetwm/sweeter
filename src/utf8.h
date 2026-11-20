@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_UTF8_H
-#define SWEETGREET_UTF8_H
+#ifndef SWEETER_UTF8_H
+#define SWEETER_UTF8_H
 
 #include <stdbool.h>
 #include <stddef.h>

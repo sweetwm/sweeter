@@ -68,7 +68,7 @@ static const struct config defaults = {
 	.power = {.suspend = "systemctl suspend",
 		.reboot = "systemctl reboot",
 		.shutdown = "systemctl poweroff"},
-	.state = {.dir = "/var/cache/sweetgreet"},
+	.state = {.dir = "/var/cache/sweeter"},
 	.input = {.reveal_toggle = true},
 	.status = {.battery = true},
 	.theme =

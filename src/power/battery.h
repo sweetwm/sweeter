@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_POWER_BATTERY_H
-#define SWEETGREET_POWER_BATTERY_H
+#ifndef SWEETER_POWER_BATTERY_H
+#define SWEETER_POWER_BATTERY_H
 
 #include <stdbool.h>
 #include <stddef.h>

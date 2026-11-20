@@ -1,5 +1,5 @@
-#ifndef SWEETGREET_RENDER_TEXT_H
-#define SWEETGREET_RENDER_TEXT_H
+#ifndef SWEETER_RENDER_TEXT_H
+#define SWEETER_RENDER_TEXT_H
 
 #include <cairo.h>
 #include <pango/pango.h>

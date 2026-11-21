@@ -8,8 +8,11 @@
 #include "config/config.h"
 #include "ui/ui.h"
 
-// the mockup's geometry in logical pixels
+// the mockup's geometry in UI units, logical pixels at zoom 1
 struct ui_theme {
+	// the area the mockup is drawn for; a larger one zooms the UI
+	int32_t zoom_width;
+	int32_t zoom_height;
 	int32_t clock_width;
 	int32_t time_line;
 	int32_t time_size;

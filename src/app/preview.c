@@ -21,12 +21,26 @@
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
+// the logical side a compositor would configure for this output
+static int32_t logical(int32_t physical, uint32_t scale) {
+	return (int32_t)(((int64_t)physical * SCALE_DENOMINATOR + scale / 2) /
+			 scale);
+}
+
+// the whole window, as on one output
+static void view_of(const struct preview *preview, struct ui_view *view) {
+	struct ui_rect area = {0, 0, logical(preview->width, preview->scale),
+		logical(preview->height, preview->scale)};
+	ui_zoom(&area, preview->scale, view);
+}
+
 // clipped to the part's box, as its own buffer would be
 static bool draw_part(struct ui *ui, enum ui_part part, cairo_t *cr,
-	int32_t width, int32_t height) {
+	const struct ui_view *view) {
 	struct ui_rect rect;
 	if (!ui_shows(ui->content, part) ||
-		!ui_place(ui->content, part, width, height, ui->scale, &rect)) {
+		!ui_place(ui->content, part, view->area.width,
+			view->area.height, view->step, &rect)) {
 		return true;
 	}
 	cairo_save(cr);
@@ -40,23 +54,18 @@ static bool draw_part(struct ui *ui, enum ui_part part, cairo_t *cr,
 	return ok;
 }
 
-// the logical side a compositor would configure for this output
-static int32_t logical(int32_t physical, uint32_t scale) {
-	return (int32_t)(((int64_t)physical * SCALE_DENOMINATOR + scale / 2) /
-			 scale);
-}
-
 // the background as the worker would draw it, NULL with the base colour
 static cairo_surface_t *paint_background(const struct ui_content *content,
 	const struct preview *preview, struct frost *frost) {
+	struct ui_view view;
+	view_of(preview, &view);
 	struct ui_rect card;
 	struct frost_card spec;
-	if (!ui_place(content, UI_CARD, logical(preview->width, preview->scale),
-		    logical(preview->height, preview->scale), preview->scale,
-		    &card)) {
+	if (!ui_place(content, UI_CARD, view.area.width, view.area.height,
+		    view.step, &card)) {
 		return NULL;
 	}
-	ui_frost_card(&card, preview->scale, &spec);
+	ui_frost_card(&card, view.scale, &spec);
 	cairo_surface_t *surface = cairo_image_surface_create(
 		CAIRO_FORMAT_RGB24, preview->width, preview->height);
 	char error[256] = "out of memory";
@@ -80,15 +89,15 @@ static bool draw(cairo_t *cr, const struct ui_content *content,
 		cairo_set_source_surface(cr, background, 0, 0);
 		cairo_paint(cr);
 	}
-	struct ui *ui = ui_create(content, preview->scale);
+	struct ui_view view;
+	view_of(preview, &view);
+	struct ui *ui = ui_create(content, view.scale);
 	if (!ui) {
 		return false;
 	}
-	int32_t width = logical(preview->width, preview->scale);
-	int32_t height = logical(preview->height, preview->scale);
 	bool ok = true;
 	for (int i = 0; ok && i < UI_PARTS; i++) {
-		ok = draw_part(ui, (enum ui_part)i, cr, width, height);
+		ok = draw_part(ui, (enum ui_part)i, cr, &view);
 	}
 	ui_destroy(ui);
 	return ok && cairo_status(cr) == CAIRO_STATUS_SUCCESS;

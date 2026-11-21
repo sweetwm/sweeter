@@ -1,5 +1,7 @@
+#include <stdlib.h>
 #include <string.h>
 
+#include "ui/internal.h"
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
@@ -132,4 +134,53 @@ size_t ui_tiles(const struct ui_output *outputs, size_t count, int32_t width,
 	tiles[0] = (struct ui_rect){0, 0, scale_physical(scale, width),
 		scale_physical(scale, height)};
 	return 1;
+}
+
+static int64_t nearest(int64_t value, int64_t step) {
+	return (value + step / 2) / step * step;
+}
+
+// the nearest third or quarter, which keeps the grid fine
+static uint32_t zoom_for(int32_t width, int32_t height, uint32_t scale) {
+	const struct ui_theme *t = &ui_theme;
+	int64_t wide =
+		((int64_t)width * SCALE_DENOMINATOR + t->zoom_width / 2) /
+		t->zoom_width;
+	int64_t tall =
+		((int64_t)height * SCALE_DENOMINATOR + t->zoom_height / 2) /
+		t->zoom_height;
+	int64_t raw = wide < tall ? wide : tall;
+	int64_t thirds = nearest(raw, SCALE_DENOMINATOR / 3);
+	int64_t quarters = nearest(raw, SCALE_DENOMINATOR / 4);
+	int64_t zoom =
+		llabs(thirds - raw) < llabs(quarters - raw) ? thirds : quarters;
+	if (zoom <= SCALE_DENOMINATOR || zoom > SCALE_MAX ||
+		zoom * scale > (int64_t)SCALE_MAX * SCALE_DENOMINATOR ||
+		zoom * scale % SCALE_DENOMINATOR != 0) {
+		return SCALE_DENOMINATOR;
+	}
+	return (uint32_t)zoom;
+}
+
+void ui_zoom(const struct ui_rect *area, uint32_t scale, struct ui_view *view) {
+	uint32_t zoom = zoom_for(area->width, area->height, scale);
+	uint32_t drawn = (uint32_t)((uint64_t)scale * zoom / SCALE_DENOMINATOR);
+	// on both grids: whole logical pixels after zoom
+	int32_t step = scale_step(drawn);
+	while (step % scale_step(zoom) != 0) {
+		step += scale_step(drawn);
+	}
+	int32_t unit = scale_physical(zoom, step);
+	int32_t x = round_up(area->x, unit);
+	int32_t y = round_up(area->y, unit);
+	*view = (struct ui_view){
+		.area = {x / unit * step, y / unit * step,
+			(int32_t)((int64_t)(area->width - (x - area->x)) *
+				  SCALE_DENOMINATOR / zoom),
+			(int32_t)((int64_t)(area->height - (y - area->y)) *
+				  SCALE_DENOMINATOR / zoom)},
+		.zoom = zoom,
+		.scale = drawn,
+		.step = step,
+	};
 }

@@ -38,31 +38,43 @@ static bool create_ui(struct window *window, const struct ui_content *content) {
 }
 
 // parts are placed on the area, then moved onto the window with it
-static bool place_part(const struct window *window, enum ui_part part,
-	uint32_t scale, struct ui_rect *rect) {
-	const struct ui_rect *area = &window->area;
-	if (!ui_place(window->ui->content, part, area->width, area->height,
-		    scale, rect)) {
+static bool place_part(
+	const struct window *window, enum ui_part part, struct ui_rect *rect) {
+	const struct ui_view *view = &window->view;
+	if (!ui_place(window->ui->content, part, view->area.width,
+		    view->area.height, view->step, rect)) {
 		return false;
 	}
-	rect->x += area->x;
-	rect->y += area->y;
+	rect->x += view->area.x;
+	rect->y += view->area.y;
 	return true;
 }
 
+static bool same_view(const struct ui_view *a, const struct ui_view *b) {
+	return a->area.x == b->area.x && a->area.y == b->area.y &&
+	       a->area.width == b->area.width &&
+	       a->area.height == b->area.height && a->zoom == b->zoom &&
+	       a->scale == b->scale;
+}
+
 // one output of a window over several, such as cage's on two monitors
-static void set_area(struct window *window, uint32_t scale) {
+static void set_view(struct window *window, uint32_t scale) {
 	struct ui_rect area;
 	const char *output = outputs_area(window->outputs,
 		window->ui->content->config->output.main, window->shown_width,
 		window->shown_height, scale, &area);
 	window->outputs_seen = window->outputs->generation;
-	if (area.x == window->area.x && area.y == window->area.y &&
-		area.width == window->area.width &&
-		area.height == window->area.height) {
+	struct ui_view view;
+	ui_zoom(&area, scale, &view);
+	if (same_view(&view, &window->view)) {
 		return;
 	}
-	window->area = area;
+	// zoom 0 is the first placement, where 1 is not worth a line
+	if (view.zoom != window->view.zoom &&
+		(window->view.zoom || view.zoom != SCALE_DENOMINATOR)) {
+		log_info("the UI is zoomed %.3f", scale_factor(view.zoom));
+	}
+	window->view = view;
 	if (output) {
 		log_info("the UI is on output %s, %dx%d at %d,%d", output,
 			area.width, area.height, area.x, area.y);
@@ -77,11 +89,11 @@ static void set_area(struct window *window, uint32_t scale) {
 static void want_background(struct window *window, uint32_t scale) {
 	const struct ui_content *content = window->ui->content;
 	struct ui_rect card;
-	if (!place_part(window, UI_CARD, scale, &card)) {
+	if (!place_part(window, UI_CARD, &card)) {
 		return;
 	}
 	struct frost_card frost;
-	ui_frost_card(&card, scale, &frost);
+	ui_frost_card(&card, window->view.scale, &frost);
 	struct ui_rect tiles[OUTPUTS_MAX];
 	size_t count = outputs_tiles(window->outputs, window->shown_width,
 		window->shown_height, scale, tiles);
@@ -94,8 +106,8 @@ static void want_background(struct window *window, uint32_t scale) {
 // a new panel position takes effect with the window's next commit
 static bool place(struct window *window) {
 	uint32_t scale = window_scale(window);
-	ui_set_scale(window->ui, scale);
-	set_area(window, scale);
+	set_view(window, scale);
+	ui_set_scale(window->ui, window->view.scale);
 	bool moved = false;
 	for (int i = 0; i < UI_PARTS; i++) {
 		struct panel *panel = window->panels[i];
@@ -103,9 +115,9 @@ static bool place(struct window *window) {
 		if (!panel) {
 			continue;
 		}
-		if (!place_part(window, (enum ui_part)i, scale, &rect)) {
+		if (!place_part(window, (enum ui_part)i, &rect)) {
 			panel_hide(panel);
-		} else if (!panel_place(panel, &rect, scale, &moved)) {
+		} else if (!panel_place(panel, &rect, &window->view, &moved)) {
 			return false;
 		}
 	}
@@ -125,7 +137,7 @@ static bool render_parts(
 		outputs_set_lid(window->outputs, lid_closed());
 		window->relayout = true;
 	}
-	if (window->relayout && window->area.width > 0 &&
+	if (window->relayout && window->view.area.width > 0 &&
 		(window->outputs->count == 0 ||
 			!outputs_settled(window->outputs))) {
 		return false;
@@ -170,14 +182,16 @@ void window_relayout(struct window *window) {
 	window->relayout = true;
 }
 
-// pointer coordinates on a part are its logical pixels
+// pointer coordinates on a part are its logical pixels, zoomed UI units
 enum ui_hit window_hit(const struct window *window,
 	const struct wl_surface *surface, double x, double y, size_t *item) {
 	for (int i = 0; window->ui && i < UI_PARTS; i++) {
 		const struct panel *panel = window->panels[i];
-		if (panel && !panel->hidden && panel->surface == surface) {
+		if (panel && !panel->hidden && panel->zoom &&
+			panel->surface == surface) {
+			double zoom = scale_factor(panel->zoom);
 			return ui_hit(window->ui->content, (enum ui_part)i,
-				&panel->rect, x, y, item);
+				&panel->rect, x / zoom, y / zoom, item);
 		}
 	}
 	return UI_HIT_NONE;

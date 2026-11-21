@@ -312,12 +312,11 @@ static struct ui_rect column_part(const struct column *c, enum ui_part part,
 }
 
 bool ui_place(const struct ui_content *content, enum ui_part part,
-	int32_t width, int32_t height, uint32_t scale, struct ui_rect *rect) {
+	int32_t width, int32_t height, int32_t step, struct ui_rect *rect) {
 	if (width <= 0 || height <= 0 || width > SCALE_SIDE_MAX ||
-		height > SCALE_SIDE_MAX) {
+		height > SCALE_SIDE_MAX || step <= 0) {
 		return false;
 	}
-	int32_t step = scale_step(scale);
 	struct column c = stack(content, height, step);
 	struct ui_rect clock = column_part(&c, UI_CLOCK, width, step);
 	struct ui_rect card = column_part(&c, UI_CARD, width, step);

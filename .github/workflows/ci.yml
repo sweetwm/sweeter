@@ -41,7 +41,7 @@ jobs:
       - name: Lint workflows
         run: actionlint
       - name: Lint shell scripts
-        run: shellcheck scripts/all scripts/check scripts/format scripts/sanitize scripts/tidy scripts/valgrind
+        run: shellcheck scripts/all scripts/check scripts/format scripts/sanitize scripts/setup scripts/tidy scripts/valgrind
 
   build:
     name: Build (${{ matrix.compiler }})

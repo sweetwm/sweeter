@@ -5,7 +5,7 @@ cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
 build=${BUILD:-build}
 
-meson setup --reconfigure "$build" --werror
+./scripts/setup "$build" --werror
 ninja -C "$build"
 
 files=$(find src -type f -name '*.c' -print)

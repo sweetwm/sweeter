@@ -3,7 +3,7 @@ set -eu
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 
-meson setup --reconfigure build-asan --werror \
+./scripts/setup build-asan --werror \
 	-Db_sanitize=address,undefined -Db_lundef=false
 
 ninja -C build-asan

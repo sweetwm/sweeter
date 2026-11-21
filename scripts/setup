@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+set -euf
+
+# meson setup --reconfigure DIR [OPTIONS], except that a directory first set
+# up with another compiler than CC is wiped: Meson reads CC only once
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+
+build=$1
+shift
+
+if [ -n "${CC:-}" ] && [ -f "$build/meson-private/coredata.dat" ]; then
+	# Meson records CC split into words, as a JSON list
+	# shellcheck disable=SC2086
+	want=$(printf '"%s", ' $CC)
+	case $(meson introspect --compilers "$build") in
+	*"\"exelist\": [${want%, }]"*) ;;
+	*)
+		printf '%s was set up with another compiler than %s; wiping it\n' \
+			"$build" "$CC"
+		exec meson setup --wipe "$build" "$@"
+		;;
+	esac
+fi
+exec meson setup --reconfigure "$build" "$@"

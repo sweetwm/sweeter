@@ -39,6 +39,9 @@ void icon_monitor(cairo_t *cr, double x, double y, double size);
 // the keyboard layout pill
 void icon_keyboard(cairo_t *cr, double x, double y, double size);
 
+// part 0 is the dot, 1 to 3 the arcs from the inside out
+void icon_wifi(cairo_t *cr, double x, double y, double size, int part);
+
 void icon_battery(cairo_t *cr, double x, double y, double size);
 
 void icon_battery_level(

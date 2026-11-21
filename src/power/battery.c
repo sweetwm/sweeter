@@ -2,6 +2,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <linux/netlink.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,12 +10,15 @@
 
 #include "fs/file.h"
 #include "log.h"
+#include "netlink.h"
 #include "power/uevent.h"
 
 enum {
 	// chargers and devices' batteries count too
 	SUPPLIES_MAX = 16,
 	SUPPLY_FILE_SIZE = 4096,
+	// udev listens on group 2, group 1 is the kernel's own
+	UEVENT_KERNEL_GROUP = 1,
 };
 
 // microwatt hours, far past any battery, so a sum times 100 fits
@@ -160,7 +164,7 @@ void battery_watch(struct battery *battery, int *fd) {
 		return;
 	}
 	log_level(battery);
-	*fd = uevent_open();
+	*fd = netlink_open(NETLINK_KOBJECT_UEVENT, UEVENT_KERNEL_GROUP);
 	if (*fd < 0) {
 		log_warn("failed to watch the power supplies: %m; the battery "
 			 "updates once a minute");
@@ -179,13 +183,13 @@ bool battery_update(struct battery *battery) {
 }
 
 bool battery_event(struct battery *battery, int *fd) {
-	enum uevent_result result = uevent_read(*fd);
-	if (result == UEVENT_FAILED) {
+	enum netlink_result result = netlink_read(*fd, uevent_power_supply);
+	if (result == NETLINK_READ_FAILED) {
 		log_warn("lost the power supply events: %m; the battery "
 			 "updates once a minute");
 		close(*fd);
 		*fd = -1;
 		return false;
 	}
-	return result == UEVENT_POWER && battery_update(battery);
+	return result == NETLINK_READ_CHANGED && battery_update(battery);
 }

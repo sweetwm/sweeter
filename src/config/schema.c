@@ -70,7 +70,7 @@ static const struct config defaults = {
 		.shutdown = "systemctl poweroff"},
 	.state = {.dir = "/var/cache/sweeter"},
 	.input = {.reveal_toggle = true},
-	.status = {.battery = true},
+	.status = {.battery = true, .wifi = true},
 	.theme =
 		{
 			.font = "Inter, sans-serif",
@@ -151,6 +151,7 @@ static const struct config_key keys[] = {
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("output.main", CONFIG_STRING, output.main),
 	KEY("status.battery", CONFIG_BOOL, status.battery),
+	KEY("status.wifi", CONFIG_BOOL, status.wifi),
 	KEY("theme.font", CONFIG_STRING, theme.font),
 	KEY("theme.clock_font", CONFIG_STRING, theme.clock_font),
 	KEY("theme.text", CONFIG_COLOR, theme.text),

@@ -16,6 +16,7 @@
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
+#include "net/wifi.h"
 #include "power/battery.h"
 #include "power/lid.h"
 #include "power/power.h"
@@ -39,6 +40,7 @@ enum {
 	FD_POWER,
 	FD_WORKER,
 	FD_UEVENT,
+	FD_LINK,
 	FD_COUNT,
 };
 
@@ -59,6 +61,9 @@ struct app {
 	struct battery battery;
 	// the kernel's power supply events, -1 without a battery
 	int uevent_fd;
+	struct wifi wifi;
+	// the kernel's network link events, -1 without Wi-Fi
+	int link_fd;
 	char hostname[APP_HOSTNAME_SIZE];
 	struct ui_content content;
 	const struct timespec *start;
@@ -117,9 +122,14 @@ static void follow(struct app *app) {
 	}
 }
 
-// the pill shows only with a battery
-static void show_battery(struct app *app, size_t count) {
-	if ((count == 0) != (app->battery.count == 0)) {
+// what the status pill holds sets its width, never the values shown
+static unsigned status_items(const struct app *app) {
+	return (app->battery.count > 0 ? 1U : 0U) |
+	       (app->wifi.count > 0 ? 2U : 0U);
+}
+
+static void show_status(struct app *app, unsigned items) {
+	if (items != status_items(app)) {
 		window_relayout(&app->window);
 	}
 	window_mark_dirty(&app->window, UI_STATUS);
@@ -140,6 +150,9 @@ static void render(struct app *app) {
 		power_load(&app->power, config);
 		if (config->status.battery) {
 			battery_watch(&app->battery, &app->uevent_fd);
+		}
+		if (config->status.wifi) {
+			wifi_watch(&app->wifi, &app->link_fd);
 		}
 		state_load(&app->state, config->state.dir);
 		const char *login = users_initial(&app->users, app->state.user,
@@ -233,10 +246,13 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 		}
 		// nothing else tells us of a lid closed beside a monitor
 		outputs_set_lid(&app->display.outputs, lid_closed());
-		size_t count = app->battery.count;
-		if (app->content.config->status.battery &&
-			battery_update(&app->battery)) {
-			show_battery(app, count);
+		const struct config *config = app->content.config;
+		unsigned items = status_items(app);
+		bool battery =
+			config->status.battery && battery_update(&app->battery);
+		if ((config->status.wifi && wifi_update(&app->wifi)) ||
+			battery) {
+			show_status(app, items);
 		}
 	}
 	if (fds[FD_FIELD].revents & POLLIN) {
@@ -251,9 +267,15 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 		collect(app);
 	}
 	if (fds[FD_UEVENT].revents) {
-		size_t count = app->battery.count;
+		unsigned items = status_items(app);
 		if (battery_event(&app->battery, &app->uevent_fd)) {
-			show_battery(app, count);
+			show_status(app, items);
+		}
+	}
+	if (fds[FD_LINK].revents) {
+		unsigned items = status_items(app);
+		if (wifi_event(&app->wifi, &app->link_fd)) {
+			show_status(app, items);
 		}
 	}
 	if (fds[FD_GREETD].revents) {
@@ -275,6 +297,7 @@ static int run(struct app *app) {
 		[FD_POWER] = {.fd = app->power.timer_fd, .events = POLLIN},
 		[FD_WORKER] = {.events = POLLIN},
 		[FD_UEVENT] = {.events = POLLIN},
+		[FD_LINK] = {.events = POLLIN},
 	};
 
 	for (;;) {
@@ -288,6 +311,7 @@ static int run(struct app *app) {
 		fds[FD_GREETD].fd = conversation->socket.fd;
 		fds[FD_WORKER].fd = app->worker.fd;
 		fds[FD_UEVENT].fd = app->uevent_fd;
+		fds[FD_LINK].fd = app->link_fd;
 		fds[FD_GREETD].events = conversation_events(conversation);
 		if (!flush(wl, &fds[FD_WAYLAND].events)) {
 			read_last_error(wl);
@@ -350,6 +374,7 @@ int app_run(const struct config *config, const char *notice,
 		.worker = {.fd = -1},
 		.power = {.timer_fd = -1},
 		.uevent_fd = -1,
+		.link_fd = -1,
 		.start = start,
 		.signal_fd = -1,
 	};
@@ -364,6 +389,7 @@ int app_run(const struct config *config, const char *notice,
 		.users = &app.users,
 		.power = &app.power,
 		.battery = &app.battery,
+		.wifi = &app.wifi,
 		.hostname = app.hostname,
 		.worker = &app.worker,
 		.notice = notice,
@@ -399,6 +425,9 @@ int app_run(const struct config *config, const char *notice,
 	}
 	if (app.uevent_fd >= 0) {
 		close(app.uevent_fd);
+	}
+	if (app.link_fd >= 0) {
+		close(app.link_fd);
 	}
 	return status;
 }

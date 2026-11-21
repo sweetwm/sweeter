@@ -91,6 +91,10 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 *status.battery*
 	Show the battery level, on a machine with one. Default _true_.
 
+*status.wifi*
+	Show the Wi-Fi link and its strength, on a machine with a wireless
+	interface. Default _true_.
+
 # SESSION
 
 *session.default*

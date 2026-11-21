@@ -184,6 +184,27 @@ void icon_keyboard(cairo_t *cr, double x, double y, double size) {
 }
 
 // <rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/>
+// <path d="M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 14 0M2 9a15 15 0 0 1 20
+// 0"/> <circle cx="12" cy="19.5" r=".6"/>, its stroke filled in
+void icon_wifi(cairo_t *cr, double x, double y, double size, int part) {
+	static const double arcs[][3] = {
+		{8.5, 16, 5}, {5, 12.5, 10}, {2, 9, 15}};
+	begin(cr, x, y, size, 1.8);
+	if (part <= 0) {
+		cairo_arc(cr, 12, 19.5, 1.5, 0, 2 * M_PI);
+		cairo_fill(cr);
+		cairo_restore(cr);
+		return;
+	}
+	// the chord from left to right, the centre below it
+	const double *arc = arcs[part > 3 ? 2 : part - 1];
+	double half = 12 - arc[0];
+	double below = sqrt(arc[2] * arc[2] - half * half);
+	double angle = atan2(-below, half);
+	cairo_arc(cr, 12, arc[1] + below, arc[2], -M_PI - angle, angle);
+	end(cr);
+}
+
 void icon_battery(cairo_t *cr, double x, double y, double size) {
 	begin(cr, x, y, size, 1.8);
 	rounded(cr, 2, 7, 17, 10, 2.5);

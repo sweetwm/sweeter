@@ -15,6 +15,7 @@
 #include "input/internal.h"
 #include "input/keyboard.h"
 #include "input/secret.h"
+#include "input/symbols.h"
 #include "log.h"
 #include "power/power.h"
 #include "sessions/sessions.h"
@@ -295,15 +296,31 @@ void input_repeat(struct input *input) {
 	}
 }
 
-// the keymap's name for the active layout is the compositor's text
-static void follow_layout(struct input *input, struct xkb_state *state) {
+static const char *unique_code(const struct symbols *symbols,
+	xkb_layout_index_t count, xkb_layout_index_t active) {
+	if (active >= SYMBOLS_GROUPS || !symbols->code[active][0]) {
+		return NULL;
+	}
+	for (xkb_layout_index_t i = 0; i < count && i < SYMBOLS_GROUPS; i++) {
+		if (i != active &&
+			strcmp(symbols->code[i], symbols->code[active]) == 0) {
+			return NULL;
+		}
+	}
+	return symbols->code[active];
+}
+
+// the layout's code, else the keymap's name for it, the compositor's text
+static void follow_layout(struct input *input, struct xkb_state *state,
+	const struct symbols *symbols) {
 	struct xkb_keymap *keymap = xkb_state_get_keymap(state);
 	xkb_layout_index_t count = xkb_keymap_num_layouts(keymap);
 	xkb_layout_index_t active =
 		xkb_state_serialize_layout(state, XKB_STATE_LAYOUT_EFFECTIVE);
-	const char *name = active < count
-				   ? xkb_keymap_layout_get_name(keymap, active)
-				   : NULL;
+	const char *name = unique_code(symbols, count, active);
+	if (!name && active < count) {
+		name = xkb_keymap_layout_get_name(keymap, active);
+	}
 	char layout[INPUT_LAYOUT_SIZE];
 	size_t length =
 		name ? utf8_line(name, strlen(name), layout, sizeof layout - 1)
@@ -320,14 +337,15 @@ static void follow_layout(struct input *input, struct xkb_state *state) {
 }
 
 // Shift and the like change nothing on screen, so they cost no draw
-void input_status(struct input *input, struct xkb_state *state) {
+void input_status(struct input *input, struct xkb_state *state,
+	const struct symbols *symbols) {
 	bool caps = xkb_state_mod_name_is_active(state, XKB_MOD_NAME_CAPS,
 			    XKB_STATE_MODS_LOCKED) > 0;
 	if (caps != input->caps_lock) {
 		input->caps_lock = caps;
 		input->changed = true;
 	}
-	follow_layout(input, state);
+	follow_layout(input, state, symbols);
 }
 
 void input_submit(struct input *input) {

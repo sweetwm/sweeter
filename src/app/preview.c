@@ -230,8 +230,6 @@ int app_preview(const struct config *config, const char *notice,
 	struct battery battery;
 	struct wifi wifi;
 	status_sample(config, state, &battery, &wifi);
-	bool pills = buttons || state == PREVIEW_CHARGING ||
-		     state == PREVIEW_LOW || state == PREVIEW_FULL;
 	// the last button, shut down by default
 	if (state == PREVIEW_CONFIRM && power.count > 0) {
 		power.armed = power.count - 1;
@@ -262,8 +260,9 @@ int app_preview(const struct config *config, const char *notice,
 		.power_hover = state == PREVIEW_CONFIRM && power.count > 0
 				       ? (int)power.count - 1
 				       : INPUT_HOVER_NONE,
-		.layouts = pills ? 2 : 1,
-		.layout = "English (US)",
+		// as the compositor's keymap would give it
+		.layouts = 1,
+		.layout = "US",
 	};
 	converse(&conversation, state);
 	struct field field = {

@@ -58,6 +58,7 @@ static bool refresh(struct clock *clock, bool *changed) {
 	bool time = format(clock->time, clock->time_format, &tm);
 	bool date = format(clock->date, clock->date_format, &tm);
 	*changed = time || date;
+	clock->minute = now.tv_sec / 60;
 	return arm(clock, now.tv_sec);
 }
 

@@ -111,6 +111,7 @@ sweeter = executable(
 	'src/input/key.c',
 	'src/input/keyboard.c',
 	'src/input/secret.c',
+	'src/input/symbols.c',
 	'src/log.c',
 	'src/net/wifi.c',
 	'src/netlink.c',

@@ -11,6 +11,7 @@ struct keyboard;
 struct power;
 struct secret;
 struct sessions;
+struct symbols;
 struct users;
 struct xkb_compose_table;
 struct xkb_context;
@@ -51,7 +52,7 @@ struct input {
 	size_t user_highlight;
 	size_t power_highlight;
 	int power_hover;
-	// the keymap's layouts, and the active one's name as plain text
+	// the keymap's layouts, and the active one's code or name as plain text
 	uint32_t layouts;
 	char layout[INPUT_LAYOUT_SIZE];
 	// something the card shows changed; the loop takes it
@@ -87,7 +88,8 @@ void input_forget(struct input *input, const struct keyboard *keyboard);
 void input_repeat(struct input *input);
 
 // a key press or a modifier change on a keyboard with this state
-void input_status(struct input *input, struct xkb_state *state);
+void input_status(struct input *input, struct xkb_state *state,
+	const struct symbols *symbols);
 
 // the pointer's submit button, the same as Enter
 void input_submit(struct input *input);

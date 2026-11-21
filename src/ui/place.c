@@ -291,7 +291,7 @@ static bool place_pill(const struct ui_content *content, enum ui_part part,
 	if (shows_status) {
 		right = status.x - t->pills_gap;
 	}
-	return content->input->layouts >= 2 &&
+	return content->input->layouts >= 1 &&
 	       pill_fits(top, UI_LAYOUT, right, rect) &&
 	       (!shows_host || apart(rect, &host));
 }

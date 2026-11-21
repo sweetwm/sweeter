@@ -10,6 +10,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "input/input.h"
+#include "input/symbols.h"
 #include "log.h"
 
 enum {
@@ -30,12 +31,14 @@ struct keyboard {
 	struct xkb_state *state;
 	// made on the first key once the input has a Compose table
 	struct xkb_compose_state *compose;
+	// the layouts' short codes, from the keymap's text
+	struct symbols symbols;
 	int32_t repeat_rate;
 	int32_t repeat_delay;
 };
 
-static struct xkb_keymap *compile(
-	struct xkb_context *xkb, int fd, uint32_t size) {
+static struct xkb_keymap *compile(struct xkb_context *xkb, int fd,
+	uint32_t size, struct symbols *symbols) {
 	// reading a mapped page past the end of the file raises SIGBUS
 	struct stat file;
 	if (fstat(fd, &file) != 0 || file.st_size < (off_t)size) {
@@ -48,6 +51,9 @@ static struct xkb_keymap *compile(
 	}
 	struct xkb_keymap *keymap = xkb_keymap_new_from_buffer(xkb, text, size,
 		XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	if (keymap) {
+		symbols_parse(text, size, symbols);
+	}
 	munmap(text, size);
 	return keymap;
 }
@@ -58,9 +64,10 @@ static void keyboard_keymap(void *data, struct wl_keyboard *wl, uint32_t format,
 	(void)wl;
 	struct keyboard *keyboard = data;
 	struct xkb_keymap *keymap = NULL;
+	struct symbols symbols;
 	if (format == WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 && size > 0 &&
 		size <= KEYMAP_MAX) {
-		keymap = compile(keyboard->input->xkb, fd, size);
+		keymap = compile(keyboard->input->xkb, fd, size, &symbols);
 	}
 	close(fd);
 	struct xkb_state *state = keymap ? xkb_state_new(keymap) : NULL;
@@ -75,8 +82,9 @@ static void keyboard_keymap(void *data, struct wl_keyboard *wl, uint32_t format,
 	xkb_keymap_unref(keyboard->keymap);
 	keyboard->keymap = keymap;
 	keyboard->state = state;
+	keyboard->symbols = symbols;
 	// the layout pill follows a new keymap before any key
-	input_status(keyboard->input, state);
+	input_status(keyboard->input, state, &symbols);
 	if (keyboard->compose) {
 		xkb_compose_state_reset(keyboard->compose);
 	}
@@ -114,7 +122,8 @@ static void keyboard_key(void *data, struct wl_keyboard *wl, uint32_t serial,
 		return;
 	}
 	if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
-		input_status(keyboard->input, keyboard->state);
+		input_status(
+			keyboard->input, keyboard->state, &keyboard->symbols);
 		input_press(keyboard->input, keyboard, key);
 	} else if (state == WL_KEYBOARD_KEY_STATE_RELEASED) {
 		input_release(keyboard->input, keyboard, key);
@@ -130,7 +139,8 @@ static void keyboard_modifiers(void *data, struct wl_keyboard *wl,
 	if (keyboard->state) {
 		xkb_state_update_mask(keyboard->state, depressed, latched,
 			locked, 0, 0, group);
-		input_status(keyboard->input, keyboard->state);
+		input_status(
+			keyboard->input, keyboard->state, &keyboard->symbols);
 	}
 }
 

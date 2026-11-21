@@ -36,8 +36,8 @@ enum ui_part {
 	UI_POWER,
 	// the hostname pill in the top left corner
 	UI_HOST,
-	// the keyboard layout pill in the top right corner, placed only while
-	// the keymap has more than one layout, left of the status pill
+	// the keyboard layout pill in the top right corner, placed once a
+	// keymap arrived, left of the status pill
 	UI_LAYOUT,
 	// the status pill in the top right corner, placed only with Wi-Fi or
 	// a battery

@@ -25,6 +25,12 @@ add_project_arguments(
 	language: 'c',
 )
 
+# full RELRO wherever it is built, not only under a distribution's flags
+add_project_link_arguments(
+	cc.get_supported_link_arguments('-Wl,-z,relro', '-Wl,-z,now'),
+	language: 'c',
+)
+
 fs = import('fs')
 
 cairo = dependency('cairo')
@@ -158,6 +164,20 @@ sweeter = executable(
 )
 
 subdir('doc')
+
+# a package's files; other systems pick their own config and greeter user
+if get_option('system_files')
+	install_data(
+		'config/sweeter.toml',
+		install_dir: get_option('sysconfdir') / 'sweeter',
+		rename: 'config.toml',
+	)
+	install_data(
+		'config/tmpfiles.conf',
+		install_dir: get_option('prefix') / 'lib' / 'tmpfiles.d',
+		rename: 'sweeter.conf',
+	)
+endif
 
 # test/ is private and never pushed
 if fs.exists('test/meson.build')

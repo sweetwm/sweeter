@@ -140,13 +140,8 @@ static void attach(struct panel *panel, struct buffer *buffer) {
 		scale_physical(panel->zoom, panel->rect.width),
 		scale_physical(panel->zoom, panel->rect.height));
 	wl_surface_attach(panel->surface, buffer->wl, 0, 0);
-	if (wl_surface_get_version(panel->surface) >=
-		WL_SURFACE_DAMAGE_BUFFER_SINCE_VERSION) {
-		wl_surface_damage_buffer(
-			panel->surface, 0, 0, buffer->width, buffer->height);
-	} else {
-		wl_surface_damage(panel->surface, 0, 0, INT32_MAX, INT32_MAX);
-	}
+	wl_surface_damage_buffer(
+		panel->surface, 0, 0, buffer->width, buffer->height);
 	buffer->busy = true;
 }
 

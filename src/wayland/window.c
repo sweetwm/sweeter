@@ -289,6 +289,10 @@ bool window_collect(
 
 // the UI and the roles go before their surface, the buffer after it
 void window_destroy(struct window *window) {
+	// a startup that failed before window_create set up no list to walk
+	if (!window->display) {
+		return;
+	}
 	window_drop_ui(window);
 	if (window->first_frame) {
 		wl_callback_destroy(window->first_frame);

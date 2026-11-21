@@ -166,8 +166,11 @@ static bool replace(int dir, const char *text, size_t length) {
 		error = errno;
 		written = false;
 	}
-	if (written && renameat(dir, "state.tmp", dir, "state") == 0) {
-		return true;
+	if (written) {
+		if (renameat(dir, "state.tmp", dir, "state") == 0) {
+			return true;
+		}
+		error = errno;
 	}
 	unlinkat(dir, "state.tmp", 0);
 	errno = error;

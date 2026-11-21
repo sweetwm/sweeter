@@ -310,6 +310,10 @@ static void read_replies(struct conversation *c) {
 		case GREETD_READ_DONE:
 			break;
 		}
+		if (greetd_socket_pending(&c->socket)) {
+			lost(c, "a reply before our request was sent");
+			return;
+		}
 		// a reply we cannot read counts as an error for the request
 		struct greetd_reply reply;
 		if (!greetd_reply_parse(payload, length, &reply)) {

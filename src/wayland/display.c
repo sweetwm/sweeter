@@ -17,6 +17,8 @@
 enum {
 	// 6 brings wl_surface.preferred_buffer_scale, the integer scale
 	COMPOSITOR_VERSION = 6,
+	// 4 brings wl_surface.damage_buffer, which every surface uses
+	COMPOSITOR_VERSION_MIN = 4,
 	SUBCOMPOSITOR_VERSION = 1,
 	SHM_VERSION = 1,
 	// 4 brings configure_bounds, the size to take from a 0x0 configure
@@ -173,6 +175,14 @@ bool display_connect(struct display *display, struct input *input) {
 		log_error(
 			"the compositor does not offer the required global %s",
 			missing);
+		return false;
+	}
+	uint32_t version = wl_compositor_get_version(display->compositor);
+	if (version < COMPOSITOR_VERSION_MIN) {
+		log_error("the compositor offers %s version %u; Sweeter needs "
+			  "%d or later",
+			wl_compositor_interface.name, version,
+			COMPOSITOR_VERSION_MIN);
 		return false;
 	}
 	if (!display->fractional_scale) {

@@ -7,7 +7,10 @@
 #include "cursor-shape-v1-client-protocol.h"
 #include "input/input.h"
 #include "log.h"
+#include "viewporter-client-protocol.h"
+#include "wayland/buffer.h"
 #include "wayland/display.h"
+#include "wayland/scale.h"
 #include "wayland/window.h"
 
 // evdev's BTN_LEFT, the code wl_pointer.button carries
@@ -18,6 +21,12 @@ struct pointer {
 	struct wl_pointer *wl;
 	// NULL without wp_cursor_shape_manager_v1
 	struct wp_cursor_shape_device_v1 *shape;
+	// our own arrow, only without shapes
+	struct wl_surface *cursor;
+	struct wp_viewport *cursor_viewport;
+	struct buffer *cursor_buffer;
+	uint32_t cursor_zoom;
+	uint32_t cursor_scale;
 	struct wl_surface *surface;
 	uint32_t serial;
 	double x;
@@ -51,6 +60,57 @@ static void set_shape(struct pointer *pointer, enum ui_hit over) {
 	}
 }
 
+// the old buffer goes once the new one is committed in its place
+static bool draw_cursor(struct pointer *pointer, const struct window *window) {
+	const struct ui_view *view = &window->view;
+	int32_t size = ui_cursor().size;
+	int32_t side = scale_physical(view->scale, size);
+	struct buffer *buffer =
+		buffer_create(pointer->display->shm, side, side, false);
+	if (!buffer) {
+		return false;
+	}
+	cairo_t *cr = cairo_create(buffer->cairo);
+	ui_draw_cursor(cr, window->ui->content->config, view->scale);
+	cairo_destroy(cr);
+	cairo_surface_flush(buffer->cairo);
+	int32_t logical = scale_physical(view->zoom, size);
+	wp_viewport_set_destination(pointer->cursor_viewport, logical, logical);
+	wl_surface_attach(pointer->cursor, buffer->wl, 0, 0);
+	wl_surface_damage(pointer->cursor, 0, 0, INT32_MAX, INT32_MAX);
+	wl_surface_commit(pointer->cursor);
+	buffer_destroy(pointer->cursor_buffer);
+	pointer->cursor_buffer = buffer;
+	pointer->cursor_zoom = view->zoom;
+	pointer->cursor_scale = view->scale;
+	return true;
+}
+
+// cage draws a 24 px cursor at any zoom
+static void show_cursor(struct pointer *pointer, bool entered) {
+	const struct window *window = pointer->display->window;
+	if (!pointer->cursor || !pointer->surface || !window || !window->ui ||
+		!window->view.zoom) {
+		return;
+	}
+	bool stale = window->view.zoom != pointer->cursor_zoom ||
+		     window->view.scale != pointer->cursor_scale;
+	if (stale && !draw_cursor(pointer, window)) {
+		// once per zoom, not on every motion
+		log_warn("failed to draw the cursor; the compositor's stays");
+		pointer->cursor_zoom = window->view.zoom;
+		pointer->cursor_scale = window->view.scale;
+		return;
+	}
+	// a new enter serial, or a new size and tip, needs set_cursor again
+	if ((stale || entered) && pointer->cursor_buffer) {
+		int32_t tip =
+			scale_physical(window->view.zoom, ui_cursor().tip);
+		wl_pointer_set_cursor(pointer->wl, pointer->serial,
+			pointer->cursor, tip, tip);
+	}
+}
+
 static void pointer_enter(void *data, struct wl_pointer *wl, uint32_t serial,
 	struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
 	(void)wl;
@@ -59,6 +119,7 @@ static void pointer_enter(void *data, struct wl_pointer *wl, uint32_t serial,
 	pointer->serial = serial;
 	pointer->x = wl_fixed_to_double(x);
 	pointer->y = wl_fixed_to_double(y);
+	show_cursor(pointer, true);
 	size_t item = 0;
 	enum ui_hit over = hit(pointer, &item);
 	set_shape(pointer, over);
@@ -85,6 +146,7 @@ static void pointer_motion(void *data, struct wl_pointer *wl, uint32_t time,
 	struct pointer *pointer = data;
 	pointer->x = wl_fixed_to_double(x);
 	pointer->y = wl_fixed_to_double(y);
+	show_cursor(pointer, false);
 	size_t item = 0;
 	enum ui_hit over = hit(pointer, &item);
 	if (over != pointer->over) {
@@ -208,12 +270,29 @@ struct pointer *pointer_create(struct display *display, struct wl_pointer *wl) {
 		if (!pointer->shape) {
 			log_warn("failed to get a cursor shape device");
 		}
+	} else {
+		pointer->cursor =
+			wl_compositor_create_surface(display->compositor);
+		pointer->cursor_viewport =
+			pointer->cursor
+				? wp_viewporter_get_viewport(
+					  display->viewporter, pointer->cursor)
+				: NULL;
+		// the compositor's cursor stays, which is fine
+		if (!pointer->cursor_viewport) {
+			log_warn("failed to create a cursor surface");
+			if (pointer->cursor) {
+				wl_surface_destroy(pointer->cursor);
+				pointer->cursor = NULL;
+			}
+		}
 	}
 	wl_pointer_add_listener(wl, &pointer_listener, pointer);
 	return pointer;
 }
 
-// the shape device goes before the pointer it was made for
+// the shape device and the cursor go before the pointer they were made for,
+// the cursor's buffer after its surface
 void pointer_destroy(struct pointer *pointer) {
 	if (!pointer) {
 		return;
@@ -221,6 +300,13 @@ void pointer_destroy(struct pointer *pointer) {
 	if (pointer->shape) {
 		wp_cursor_shape_device_v1_destroy(pointer->shape);
 	}
+	if (pointer->cursor_viewport) {
+		wp_viewport_destroy(pointer->cursor_viewport);
+	}
+	if (pointer->cursor) {
+		wl_surface_destroy(pointer->cursor);
+	}
+	buffer_destroy(pointer->cursor_buffer);
 	release(pointer->wl);
 	free(pointer);
 }

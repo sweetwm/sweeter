@@ -178,6 +178,16 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 
+struct ui_cursor {
+	int32_t size;
+	int32_t tip;
+};
+
+struct ui_cursor ui_cursor(void);
+
+// fills a square of the cursor's side at scale
+void ui_draw_cursor(cairo_t *cr, const struct config *config, uint32_t scale);
+
 void ui_destroy(struct ui *ui);
 
 #endif

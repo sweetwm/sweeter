@@ -149,6 +149,10 @@ struct ui_theme {
 	// the status pill's icons and text, apart, and the room for 100%
 	int32_t status_gap;
 	int32_t status_room;
+	// the pointer's arrow, drawn by us where the compositor's cannot zoom
+	int32_t cursor_size;
+	int32_t cursor_tip;
+	double cursor_line;
 };
 
 extern const struct ui_theme ui_theme;

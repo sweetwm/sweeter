@@ -129,4 +129,7 @@ const struct ui_theme ui_theme = {
 	.pills_gap = 10,
 	.status_gap = 14,
 	.status_room = 48,
+	.cursor_size = 24,
+	.cursor_tip = 2,
+	.cursor_line = 1.5,
 };

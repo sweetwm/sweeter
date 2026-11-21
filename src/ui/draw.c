@@ -146,3 +146,29 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 	}
 	return true;
 }
+
+struct ui_cursor ui_cursor(void) {
+	return (struct ui_cursor){ui_theme.cursor_size, ui_theme.cursor_tip};
+}
+
+// a plain arrow, light with a dark edge so it reads on any background
+void ui_draw_cursor(cairo_t *cr, const struct config *config, uint32_t scale) {
+	static const double arrow[][2] = {{0, 0}, {0, 16}, {4, 12.5},
+		{6.6, 18.6}, {9.3, 17.5}, {6.8, 11.5}, {12, 11.5}};
+	double s = scale_factor(scale);
+	cairo_save(cr);
+	cairo_scale(cr, s, s);
+	cairo_translate(cr, ui_theme.cursor_tip, ui_theme.cursor_tip);
+	cairo_new_path(cr);
+	for (size_t i = 0; i < sizeof arrow / sizeof arrow[0]; i++) {
+		cairo_line_to(cr, arrow[i][0], arrow[i][1]);
+	}
+	cairo_close_path(cr);
+	ui_set_source(cr, config->theme.text, 1);
+	cairo_fill_preserve(cr);
+	ui_set_source(cr, config->background.color, 1);
+	cairo_set_line_width(cr, ui_theme.cursor_line);
+	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+	cairo_stroke(cr);
+	cairo_restore(cr);
+}

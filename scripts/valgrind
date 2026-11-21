@@ -8,7 +8,7 @@ if ! command -v valgrind >/dev/null 2>&1; then
 	exit 127
 fi
 
-meson setup --reconfigure build-valgrind --werror -Dbuildtype=debug
+./scripts/setup build-valgrind --werror -Dbuildtype=debug
 
 ninja -C build-valgrind
 

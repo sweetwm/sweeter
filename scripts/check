@@ -8,7 +8,7 @@ build=${BUILD:-build}
 
 ./scripts/format check
 
-meson setup --reconfigure "$build" --werror
+./scripts/setup "$build" --werror
 
 ninja -C "$build"
 

@@ -2,6 +2,7 @@
 #define SWEETER_UI_CLOCK_H
 
 #include <stdbool.h>
+#include <time.h>
 
 enum { CLOCK_TEXT_SIZE = 128 };
 
@@ -13,6 +14,8 @@ struct clock {
 	const char *time_format;
 	const char *date_format;
 	bool seconds;
+	// the wall clock's minute at the last tick, from the precise clock
+	time_t minute;
 	char time[CLOCK_TEXT_SIZE];
 	char date[CLOCK_TEXT_SIZE];
 };

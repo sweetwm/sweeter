@@ -64,6 +64,8 @@ struct app {
 	struct wifi wifi;
 	// the kernel's network link events, -1 without Wi-Fi
 	int link_fd;
+	// the clock's minute whose tick last read the hardware
+	time_t polled_minute;
 	char hostname[APP_HOSTNAME_SIZE];
 	struct ui_content content;
 	const struct timespec *start;
@@ -222,6 +224,26 @@ static void remember(struct app *app) {
 	state_save(&app->state, app->content.config->state.dir);
 }
 
+// the hardware is read once a minute, even when the clock shows seconds:
+// a battery read is an EC query
+static void tick(struct app *app) {
+	if (clock_update(&app->clock)) {
+		window_mark_dirty(&app->window, UI_CLOCK);
+	}
+	if (app->clock.minute == app->polled_minute) {
+		return;
+	}
+	app->polled_minute = app->clock.minute;
+	// nothing else tells us of a lid closed beside a monitor
+	outputs_set_lid(&app->display.outputs, lid_closed());
+	const struct config *config = app->content.config;
+	unsigned items = status_items(app);
+	bool battery = config->status.battery && battery_update(&app->battery);
+	if ((config->status.wifi && wifi_update(&app->wifi)) || battery) {
+		show_status(app, items);
+	}
+}
+
 // reads what the compositor sent before it closed, such as a protocol error
 static void read_last_error(struct wl_display *wl) {
 	int error = errno;
@@ -248,19 +270,7 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 		input_repeat(&app->input);
 	}
 	if (fds[FD_CLOCK].revents & POLLIN) {
-		if (clock_update(&app->clock)) {
-			window_mark_dirty(&app->window, UI_CLOCK);
-		}
-		// nothing else tells us of a lid closed beside a monitor
-		outputs_set_lid(&app->display.outputs, lid_closed());
-		const struct config *config = app->content.config;
-		unsigned items = status_items(app);
-		bool battery =
-			config->status.battery && battery_update(&app->battery);
-		if ((config->status.wifi && wifi_update(&app->wifi)) ||
-			battery) {
-			show_status(app, items);
-		}
+		tick(app);
 	}
 	if (fds[FD_FIELD].revents & POLLIN) {
 		field_expire(&app->field);

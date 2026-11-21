@@ -30,7 +30,8 @@ static void set_focus(struct input *input, enum input_focus focus) {
 }
 
 static bool skipped(const struct input *input, enum input_focus focus) {
-	return (focus == INPUT_FOCUS_SESSION && input->sessions->count == 0) ||
+	return input->hidden[focus] ||
+	       (focus == INPUT_FOCUS_SESSION && input->sessions->count == 0) ||
 	       (focus == INPUT_FOCUS_POWER && input->power->count == 0);
 }
 
@@ -43,6 +44,19 @@ static void move_focus(struct input *input, bool back) {
 			INPUT_FOCUSES);
 	} while (skipped(input, focus));
 	set_focus(input, focus);
+}
+
+bool input_place(struct input *input, bool users, bool power) {
+	input->hidden[INPUT_FOCUS_USERS] = !users;
+	input->hidden[INPUT_FOCUS_POWER] = !power;
+	if (!power) {
+		input->power_changed |= power_disarm(input->power);
+	}
+	if (!input->hidden[input->focus]) {
+		return false;
+	}
+	set_focus(input, INPUT_FOCUS_FIELD);
+	return true;
 }
 
 void input_pick_user(struct input *input, size_t index) {

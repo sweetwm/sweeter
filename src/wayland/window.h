@@ -81,6 +81,9 @@ void window_mark_dirty(struct window *window, enum ui_part part);
 // places the parts again before the next draw, as when the menu opens
 void window_relayout(struct window *window);
 
+// the part is placed and mapped, or about to be
+bool window_shows(const struct window *window, enum ui_part part);
+
 // what a pointer at (x, y) on surface would press, and the menu row
 enum ui_hit window_hit(const struct window *window,
 	const struct wl_surface *surface, double x, double y, size_t *item);

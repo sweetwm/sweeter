@@ -12,6 +12,7 @@
 #include "input/input.h"
 #include "input/secret.h"
 #include "log.h"
+#include "net/wifi.h"
 #include "power/battery.h"
 #include "power/power.h"
 #include "sessions/sessions.h"
@@ -166,20 +167,29 @@ static void converse(struct conversation *c, enum preview_state state) {
 	}
 }
 
-// the machine's own battery, unless the state brings a sample
-static struct battery battery_sample(
-	const struct config *config, enum preview_state state) {
-	struct battery battery = {0};
+// the machine's own battery and Wi-Fi, unless the state brings a sample:
+// a strong link, a weak one, none
+static void status_sample(const struct config *config, enum preview_state state,
+	struct battery *battery, struct wifi *wifi) {
+	*battery = (struct battery){0};
+	*wifi = (struct wifi){0};
 	if (state == PREVIEW_CHARGING) {
-		battery = (struct battery){1, 64, true};
+		*battery = (struct battery){1, 64, true};
+		*wifi = (struct wifi){1, 3};
 	} else if (state == PREVIEW_LOW) {
-		battery = (struct battery){1, 9, false};
+		*battery = (struct battery){1, 9, false};
+		*wifi = (struct wifi){1, 1};
 	} else if (state == PREVIEW_FULL) {
-		battery = (struct battery){1, 100, false};
-	} else if (config->status.battery) {
-		battery_read(BATTERY_ROOT, &battery);
+		*battery = (struct battery){1, 100, false};
+		*wifi = (struct wifi){1, 0};
+	} else {
+		if (config->status.battery) {
+			battery_read(BATTERY_ROOT, battery);
+		}
+		if (config->status.wifi) {
+			wifi_read(WIFI_NET_ROOT, WIFI_PROC, wifi);
+		}
 	}
-	return battery;
 }
 
 static const char *sample(enum preview_state state) {
@@ -217,7 +227,9 @@ int app_preview(const struct config *config, const char *notice,
 	bool menu = state == PREVIEW_MENU;
 	bool switcher = state == PREVIEW_USERS;
 	bool buttons = state == PREVIEW_POWER;
-	struct battery battery = battery_sample(config, state);
+	struct battery battery;
+	struct wifi wifi;
+	status_sample(config, state, &battery, &wifi);
 	bool pills = buttons || state == PREVIEW_CHARGING ||
 		     state == PREVIEW_LOW || state == PREVIEW_FULL;
 	// the last button, shut down by default
@@ -275,6 +287,7 @@ int app_preview(const struct config *config, const char *notice,
 		.users = &users,
 		.power = &power,
 		.battery = &battery,
+		.wifi = &wifi,
 		.hostname = hostname,
 		.notice = notice,
 	};

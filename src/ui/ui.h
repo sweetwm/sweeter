@@ -22,6 +22,7 @@ struct power;
 struct sessions;
 struct user;
 struct users;
+struct wifi;
 struct worker;
 
 // each part is its own subsurface, so a clock tick never redraws the card;
@@ -38,7 +39,8 @@ enum ui_part {
 	// the keyboard layout pill in the top right corner, placed only while
 	// the keymap has more than one layout, left of the status pill
 	UI_LAYOUT,
-	// the status pill in the top right corner, placed only with a battery
+	// the status pill in the top right corner, placed only with Wi-Fi or
+	// a battery
 	UI_STATUS,
 	// the session menu, mapped while open
 	UI_MENU,
@@ -81,6 +83,7 @@ struct ui_content {
 	const struct users *users;
 	const struct power *power;
 	const struct battery *battery;
+	const struct wifi *wifi;
 	// plain text, empty for no pill
 	const char *hostname;
 	// draws the background; NULL in a preview

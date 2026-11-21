@@ -229,10 +229,15 @@ int32_t ui_pill_width(void);
 void ui_draw_pill(struct ui *ui, enum ui_part part, cairo_t *cr,
 	const struct ui_rect *rect);
 
-// the part's width, as wide as the pill
-int32_t ui_status_width(void);
+bool ui_shows_wifi(const struct ui_content *content);
 
-// the battery's level, as wide as its part so it never changes size
+bool ui_shows_battery(const struct ui_content *content);
+
+// the part's width, as wide as the pill, 0 when it shows nothing
+int32_t ui_status_width(const struct ui_content *content);
+
+// Wi-Fi and the battery's level, as wide as its part so a level never
+// changes its size
 void ui_draw_status_pill(struct ui *ui, cairo_t *cr);
 
 // the clock part's height for the lines the config shows

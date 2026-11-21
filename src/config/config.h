@@ -129,6 +129,9 @@ struct config {
 	struct {
 		// the battery's level in the status pill, where there is one
 		bool battery;
+		// the Wi-Fi link and its strength, where there is a wireless
+		// interface
+		bool wifi;
 	} status;
 	struct {
 		// Pango font descriptions, such as "Inter, sans-serif Light"

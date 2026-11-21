@@ -2,6 +2,7 @@
 #include "background/frost.h"
 #include "config/config.h"
 #include "input/input.h"
+#include "net/wifi.h"
 #include "power/battery.h"
 #include "power/power.h"
 #include "sessions/sessions.h"
@@ -21,7 +22,7 @@ bool ui_shows(const struct ui_content *content, enum ui_part part) {
 	case UI_HOST:
 		return content->hostname[0] != '\0';
 	case UI_STATUS:
-		return config->status.battery;
+		return config->status.battery || config->status.wifi;
 	case UI_CARD:
 	case UI_USERS:
 	case UI_LAYOUT:
@@ -172,9 +173,30 @@ int32_t ui_pill_width(void) {
 	return 2 * t->pill_pad + t->pill_icon + t->pill_gap + t->pill_room;
 }
 
-int32_t ui_status_width(void) {
+bool ui_shows_wifi(const struct ui_content *content) {
+	return content->config->status.wifi && content->wifi->count > 0;
+}
+
+bool ui_shows_battery(const struct ui_content *content) {
+	return content->config->status.battery && content->battery->count > 0;
+}
+
+// the Wi-Fi icon, then the battery's icon and level
+int32_t ui_status_width(const struct ui_content *content) {
 	const struct ui_theme *t = &ui_theme;
-	return 2 * t->pill_pad + t->pill_icon + t->status_gap + t->status_room;
+	bool wifi = ui_shows_wifi(content);
+	bool battery = ui_shows_battery(content);
+	if (!wifi && !battery) {
+		return 0;
+	}
+	int32_t width = 2 * t->pill_pad;
+	if (wifi) {
+		width += t->pill_icon + (battery ? t->status_gap : 0);
+	}
+	if (battery) {
+		width += t->pill_icon + t->status_gap + t->status_room;
+	}
+	return width;
 }
 
 // the bottom right corner as in the mockup, the glow's margin outside it,
@@ -226,6 +248,7 @@ struct top {
 	const struct ui_rect *card;
 	int32_t width;
 	int32_t step;
+	int32_t status_width;
 };
 
 // against its outer edge: the hostname's left, the others' right
@@ -233,7 +256,7 @@ static bool pill_fits(const struct top *top, enum ui_part part, int32_t edge,
 	struct ui_rect *rect) {
 	const struct ui_theme *t = &ui_theme;
 	int32_t step = top->step;
-	int32_t want = part == UI_STATUS ? ui_status_width() : ui_pill_width();
+	int32_t want = part == UI_STATUS ? top->status_width : ui_pill_width();
 	*rect = (struct ui_rect){
 		.y = snap(t->pill_top, step),
 		.width = round_up(want, step),
@@ -258,8 +281,7 @@ static bool place_pill(const struct ui_content *content, enum ui_part part,
 	}
 	struct ui_rect status;
 	int32_t right = top->width - t->pill_side;
-	bool shows_status = ui_shows(content, UI_STATUS) &&
-			    content->battery->count > 0 &&
+	bool shows_status = top->status_width > 0 &&
 			    pill_fits(top, UI_STATUS, right, &status) &&
 			    (!shows_host || apart(&status, &host));
 	if (part == UI_STATUS) {
@@ -316,7 +338,8 @@ bool ui_place(const struct ui_content *content, enum ui_part part,
 	case UI_HOST:
 	case UI_LAYOUT:
 	case UI_STATUS: {
-		struct top top = {&clock, c.clock, &card, width, step};
+		struct top top = {&clock, c.clock, &card, width, step,
+			ui_status_width(content)};
 		return place_pill(content, part, &top, rect);
 	}
 	case UI_PARTS:

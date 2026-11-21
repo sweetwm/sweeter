@@ -124,6 +124,9 @@ main = ""
 # level bar turns the warning colour at 20 % and the error colour at 10 %
 # on battery power, and a bolt shows while plugged in
 battery = true
+# Wi-Fi left of the battery, on a machine with a wireless interface: up to
+# three arcs lit by the signal's strength, all dim while not connected
+wifi = true
 
 [theme]
 # Pango font descriptions: families, then optional style words

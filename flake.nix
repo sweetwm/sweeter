@@ -11,82 +11,19 @@
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-
-      package =
-        {
-          lib,
-          stdenv,
-          meson,
-          ninja,
-          pkg-config,
-          wayland-scanner,
-          scdoc,
-          versionCheckHook,
-          wayland,
-          wayland-protocols,
-          libxkbcommon,
-          cairo,
-          pango,
-          libjpeg,
-        }:
-        stdenv.mkDerivation {
-          pname = "sweeter";
-          version = builtins.head (
-            builtins.match ".*version: '([0-9.]+)'.*" (builtins.readFile ./meson.build)
-          );
-
-          # only what the build needs, so the private test/ never enters it
-          src = lib.fileset.toSource {
-            root = ./.;
-            fileset = lib.fileset.unions [
-              ./meson.build
-              ./meson.options
-              ./src
-              ./protocol
-              ./doc
-              ./third_party
-            ];
-          };
-
-          strictDeps = true;
-          depsBuildBuild = [ pkg-config ];
-          nativeBuildInputs = [
-            meson
-            ninja
-            pkg-config
-            wayland-scanner
-            scdoc
-          ];
-          buildInputs = [
-            wayland
-            wayland-protocols
-            libxkbcommon
-            cairo
-            pango
-            libjpeg
-          ];
-
-          nativeInstallCheckInputs = [ versionCheckHook ];
-          doInstallCheck = true;
-
-          meta = {
-            description = "Greeter for greetd";
-            homepage = "https://github.com/sweetwm/sweeter";
-            license = lib.licenses.gpl3Plus;
-            mainProgram = "sweeter";
-            platforms = lib.platforms.linux;
-          };
-        };
     in
     {
       packages = forAllSystems (pkgs: {
-        sweeter = pkgs.callPackage package { };
+        sweeter = pkgs.callPackage ./nix/package.nix { };
         default = self.packages.${pkgs.stdenv.hostPlatform.system}.sweeter;
       });
 
       overlays.default = final: _prev: {
-        sweeter = final.callPackage package { };
+        sweeter = final.callPackage ./nix/package.nix { };
       };
+
+      # services.sweeter: greetd running Sweeter in cage
+      nixosModules.default = ./nix/module.nix;
 
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {

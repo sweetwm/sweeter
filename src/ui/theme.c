@@ -1,6 +1,8 @@
 #include "ui/internal.h"
 
 const struct ui_theme ui_theme = {
+	.zoom_width = 1920,
+	.zoom_height = 1080,
 	.clock_width = 720,
 	.time_line = 112,
 	.time_size = 112,

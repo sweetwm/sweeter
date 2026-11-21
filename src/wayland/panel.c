@@ -64,22 +64,27 @@ static bool replace_buffers(
 }
 
 bool panel_place(struct panel *panel, const struct ui_rect *rect,
-	uint32_t scale, bool *moved) {
+	const struct ui_view *view, bool *moved) {
 	if (rect->width != panel->rect.width ||
-		rect->height != panel->rect.height || scale != panel->scale) {
-		if (!replace_buffers(panel, scale_physical(scale, rect->width),
-			    scale_physical(scale, rect->height))) {
+		rect->height != panel->rect.height ||
+		view->scale != panel->scale || view->zoom != panel->zoom) {
+		if (!replace_buffers(panel,
+			    scale_physical(view->scale, rect->width),
+			    scale_physical(view->scale, rect->height))) {
 			return false;
 		}
 		panel->dirty = true;
 	}
 	if (rect->x != panel->rect.x || rect->y != panel->rect.y ||
-		panel->scale == 0) {
-		wl_subsurface_set_position(panel->subsurface, rect->x, rect->y);
+		view->zoom != panel->zoom) {
+		wl_subsurface_set_position(panel->subsurface,
+			scale_physical(view->zoom, rect->x),
+			scale_physical(view->zoom, rect->y));
 		*moved = true;
 	}
 	panel->rect = *rect;
-	panel->scale = scale;
+	panel->scale = view->scale;
+	panel->zoom = view->zoom;
 	if (panel->hidden) {
 		panel->hidden = false;
 		panel->dirty = true;
@@ -131,8 +136,9 @@ static bool draw(
 
 // the viewport destination goes out in the same commit as its buffer
 static void attach(struct panel *panel, struct buffer *buffer) {
-	wp_viewport_set_destination(
-		panel->viewport, panel->rect.width, panel->rect.height);
+	wp_viewport_set_destination(panel->viewport,
+		scale_physical(panel->zoom, panel->rect.width),
+		scale_physical(panel->zoom, panel->rect.height));
 	wl_surface_attach(panel->surface, buffer->wl, 0, 0);
 	if (wl_surface_get_version(panel->surface) >=
 		WL_SURFACE_DAMAGE_BUFFER_SINCE_VERSION) {

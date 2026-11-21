@@ -28,8 +28,10 @@ struct panel {
 	struct wl_callback *frame;
 	struct buffer *buffers[PANEL_BUFFERS];
 	int next_buffer;
+	// UI units on the window; the view's zoom makes them logical pixels
 	struct ui_rect rect;
 	uint32_t scale;
+	uint32_t zoom;
 	bool dirty;
 	// the part has no room; it unmaps until placed again
 	bool hidden;
@@ -41,7 +43,7 @@ struct panel *panel_create(const struct display *display,
 
 // moved is set when the parent must commit for the new position
 bool panel_place(struct panel *panel, const struct ui_rect *rect,
-	uint32_t scale, bool *moved);
+	const struct ui_view *view, bool *moved);
 
 void panel_hide(struct panel *panel);
 

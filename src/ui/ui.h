@@ -144,14 +144,24 @@ size_t ui_area(const struct ui_output *outputs, size_t count, const char *main,
 size_t ui_tiles(const struct ui_output *outputs, size_t count, int32_t width,
 	int32_t height, uint32_t scale, struct ui_rect *tiles);
 
+// UI on an area
+struct ui_view {
+	struct ui_rect area;
+	uint32_t zoom;
+	uint32_t scale;
+	int32_t step;
+};
+
+// area is in logical pixels on the window, on its physical grid
+void ui_zoom(const struct ui_rect *area, uint32_t scale, struct ui_view *view);
+
 // starts the clock when a line of it shows; logs failures
 void ui_content_start(struct ui_content *content, struct clock *clock);
 
 bool ui_shows(const struct ui_content *content, enum ui_part part);
 
-// false when the part has no room on a window this size
 bool ui_place(const struct ui_content *content, enum ui_part part,
-	int32_t width, int32_t height, uint32_t scale, struct ui_rect *rect);
+	int32_t width, int32_t height, int32_t step, struct ui_rect *rect);
 
 // the first call loads fontconfig, unless text_prepare already started it
 struct ui *ui_create(const struct ui_content *content, uint32_t scale);

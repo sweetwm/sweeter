@@ -47,8 +47,8 @@ struct window {
 	bool relayout;
 	// the outputs' generation the panels were placed for
 	uint32_t outputs_seen;
-	// where the parts go, logical pixels on the window
-	struct ui_rect area;
+	// where the parts go and their size
+	struct ui_view view;
 	bool area_on_output;
 	// a failed UI waits for a new size or scale
 	bool ui_failed;

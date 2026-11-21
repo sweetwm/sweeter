@@ -182,12 +182,17 @@ void window_relayout(struct window *window) {
 	window->relayout = true;
 }
 
+bool window_shows(const struct window *window, enum ui_part part) {
+	const struct panel *panel = window->panels[part];
+	return panel && !panel->hidden && panel->zoom;
+}
+
 // pointer coordinates on a part are its logical pixels, zoomed UI units
 enum ui_hit window_hit(const struct window *window,
 	const struct wl_surface *surface, double x, double y, size_t *item) {
 	for (int i = 0; window->ui && i < UI_PARTS; i++) {
 		const struct panel *panel = window->panels[i];
-		if (panel && !panel->hidden && panel->zoom &&
+		if (window_shows(window, (enum ui_part)i) &&
 			panel->surface == surface) {
 			double zoom = scale_factor(panel->zoom);
 			return ui_hit(window->ui->content, (enum ui_part)i,

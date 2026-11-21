@@ -168,7 +168,14 @@ static void render(struct app *app) {
 	}
 	window_show_background(&app->window);
 	app->content.frost = window_frost(&app->window);
-	if (window_render_ui(&app->window, &app->content) && !app->ui_shown) {
+	bool drawn = window_render_ui(&app->window, &app->content);
+	// a corner the window could not place takes its focus with it
+	if (input_place(&app->input, window_shows(&app->window, UI_USERS),
+		    window_shows(&app->window, UI_POWER))) {
+		follow(app);
+		drawn |= window_render_ui(&app->window, &app->content);
+	}
+	if (drawn && !app->ui_shown) {
 		log_info("first UI frame in %.1f ms", elapsed_ms(app->start));
 		app->ui_shown = true;
 	}

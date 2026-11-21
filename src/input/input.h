@@ -46,6 +46,8 @@ struct input {
 	bool revealed;
 	bool caps_lock;
 	enum input_focus focus;
+	// a control whose part the window left off screen, which Tab skips
+	bool hidden[INPUT_FOCUSES];
 	// the session menu takes every key while open
 	bool menu_open;
 	size_t highlight;
@@ -113,5 +115,7 @@ size_t input_user_shown(const struct input *input);
 void input_hover_power(struct input *input, int button);
 
 void input_press_power(struct input *input, size_t button);
+
+bool input_place(struct input *input, bool users, bool power);
 
 #endif

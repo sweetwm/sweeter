@@ -241,6 +241,13 @@ static bool handle(struct input *input, struct keyboard *keyboard, uint32_t key,
 	return repeats;
 }
 
+void input_load_compose(struct input *input) {
+	if (!input->compose_loaded) {
+		input->compose_loaded = true;
+		input->compose = compose_load(input->xkb);
+	}
+}
+
 void input_press(struct input *input, struct keyboard *keyboard, uint32_t key) {
 	struct conversation *conversation = input->conversation;
 	bool escape = keyboard_is_escape(keyboard, key);
@@ -261,10 +268,7 @@ void input_press(struct input *input, struct keyboard *keyboard, uint32_t key) {
 	if (conversation_checking(conversation)) {
 		return;
 	}
-	if (!input->compose_loaded) {
-		input->compose_loaded = true;
-		input->compose = compose_load(input->xkb);
-	}
+	input_load_compose(input);
 	// a modifier leaves the held key repeating
 	if (handle(input, keyboard, key, false)) {
 		start_repeat(input, keyboard, key);

@@ -69,42 +69,27 @@ static void set_fonts(struct ui *ui) {
 	text_set_font(ui->battery, font, t->pill_size * s, t->status_room * s);
 }
 
+// the one list of the UI's text layouts, NULL past the last
+static PangoLayout **layout(struct ui *ui, size_t i) {
+	PangoLayout **all[] = {&ui->time, &ui->date, &ui->name, &ui->login,
+		&ui->initials, &ui->entry, &ui->mask, &ui->status, &ui->session,
+		&ui->menu_head, &ui->menu_item, &ui->menu_tile, &ui->menu_tag,
+		&ui->user_initial, &ui->user_label, &ui->tip, &ui->host,
+		&ui->layout_name, &ui->battery};
+	return i < sizeof all / sizeof all[0] ? all[i] : NULL;
+}
+
 struct ui *ui_create(const struct ui_content *content, uint32_t scale) {
 	struct ui *ui = calloc(1, sizeof *ui);
 	if (!ui) {
 		log_error("out of memory allocating the UI");
 		return NULL;
 	}
-	*ui = (struct ui){
-		.content = content,
-		.scale = scale,
-		.time = text_layout_create(),
-		.date = text_layout_create(),
-		.name = text_layout_create(),
-		.login = text_layout_create(),
-		.initials = text_layout_create(),
-		.entry = text_layout_create(),
-		.mask = text_layout_create(),
-		.status = text_layout_create(),
-		.session = text_layout_create(),
-		.menu_head = text_layout_create(),
-		.menu_item = text_layout_create(),
-		.menu_tile = text_layout_create(),
-		.menu_tag = text_layout_create(),
-		.user_initial = text_layout_create(),
-		.user_label = text_layout_create(),
-		.tip = text_layout_create(),
-		.host = text_layout_create(),
-		.layout_name = text_layout_create(),
-		.battery = text_layout_create(),
-	};
-	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
-		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
-		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag,
-		ui->user_initial, ui->user_label, ui->tip, ui->host,
-		ui->layout_name, ui->battery};
-	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
-		if (!layouts[i]) {
+	*ui = (struct ui){.content = content, .scale = scale};
+	PangoLayout **field;
+	for (size_t i = 0; (field = layout(ui, i)); i++) {
+		*field = text_layout_create();
+		if (!*field) {
 			log_error("failed to create the UI's text layouts");
 			ui_destroy(ui);
 			return NULL;
@@ -131,14 +116,10 @@ void ui_destroy(struct ui *ui) {
 	if (!ui) {
 		return;
 	}
-	PangoLayout *layouts[] = {ui->time, ui->date, ui->name, ui->login,
-		ui->initials, ui->entry, ui->mask, ui->status, ui->session,
-		ui->menu_head, ui->menu_item, ui->menu_tile, ui->menu_tag,
-		ui->user_initial, ui->user_label, ui->tip, ui->host,
-		ui->layout_name, ui->battery};
-	for (size_t i = 0; i < sizeof layouts / sizeof layouts[0]; i++) {
-		if (layouts[i]) {
-			g_object_unref(layouts[i]);
+	PangoLayout **field;
+	for (size_t i = 0; (field = layout(ui, i)); i++) {
+		if (*field) {
+			g_object_unref(*field);
 		}
 	}
 	cairo_surface_destroy(ui->avatar);

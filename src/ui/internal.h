@@ -193,9 +193,6 @@ bool ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 // the one line under the field
 void ui_draw_status(struct ui *ui, cairo_t *cr, int32_t width);
 
-// the eye shows while the field hides what is typed and takes keys
-bool ui_shows_eye(const struct ui_content *content);
-
 // the session row under the field, nothing without a session
 void ui_draw_selector(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 

@@ -61,6 +61,15 @@ bool utf8_is_plain(const char *text, size_t length) {
 	return true;
 }
 
+bool utf8_copy_plain(char *out, size_t size, const char *text, size_t length) {
+	if (length == 0 || length >= size || !utf8_is_plain(text, length)) {
+		return false;
+	}
+	memcpy(out, text, length);
+	out[length] = '\0';
+	return true;
+}
+
 size_t utf8_line(const char *text, size_t size, char *out, size_t max) {
 	size_t length = 0;
 	size_t i = 0;

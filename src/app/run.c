@@ -111,7 +111,6 @@ static void follow(struct app *app) {
 		app->input.power_changed = false;
 		window_mark_dirty(&app->window, UI_POWER);
 	}
-	// the pill shows only for more than one layout
 	if (app->input.layout_changed) {
 		app->input.layout_changed = false;
 		window_relayout(&app->window);

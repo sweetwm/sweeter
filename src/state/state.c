@@ -12,15 +12,6 @@
 #include "log.h"
 #include "utf8.h"
 
-static bool take(char *out, size_t size, const char *text, size_t length) {
-	if (length == 0 || length >= size || !utf8_is_plain(text, length)) {
-		return false;
-	}
-	memcpy(out, text, length);
-	out[length] = '\0';
-	return true;
-}
-
 static bool starts(const char *line, size_t size, const char *prefix,
 	size_t prefix_length) {
 	return size >= prefix_length &&
@@ -29,7 +20,7 @@ static bool starts(const char *line, size_t size, const char *prefix,
 
 static bool parse_line(struct state *state, const char *line, size_t size) {
 	if (starts(line, size, "user=", 5)) {
-		return take(
+		return utf8_copy_plain(
 			state->user, sizeof state->user, line + 5, size - 5);
 	}
 	if (!starts(line, size, "session=", 8) ||
@@ -43,8 +34,10 @@ static bool parse_line(struct state *state, const char *line, size_t size) {
 	}
 	struct state_session *s = &state->sessions[state->count++];
 	size_t login_length = (size_t)(colon - login);
-	return take(s->login, sizeof s->login, login, login_length) &&
-	       take(s->id, sizeof s->id, colon + 1, size - 9 - login_length);
+	return utf8_copy_plain(
+		       s->login, sizeof s->login, login, login_length) &&
+	       utf8_copy_plain(
+		       s->id, sizeof s->id, colon + 1, size - 9 - login_length);
 }
 
 bool state_parse(const char *text, size_t length, struct state *state) {
@@ -92,7 +85,8 @@ const char *state_session(const struct state *state, const char *login) {
 void state_remember(struct state *state, const char *login, const char *id) {
 	struct state_session entry = {0};
 	if (strchr(login, ':') ||
-		!take(entry.login, sizeof entry.login, login, strlen(login))) {
+		!utf8_copy_plain(entry.login, sizeof entry.login, login,
+			strlen(login))) {
 		return;
 	}
 	memcpy(state->user, entry.login, sizeof state->user);
@@ -105,7 +99,7 @@ void state_remember(struct state *state, const char *login, const char *id) {
 			break;
 		}
 	}
-	if (!take(entry.id, sizeof entry.id, id, strlen(id))) {
+	if (!utf8_copy_plain(entry.id, sizeof entry.id, id, strlen(id))) {
 		return;
 	}
 	// the oldest goes when the list is full

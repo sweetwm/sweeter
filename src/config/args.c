@@ -144,9 +144,7 @@ static void parse_state(struct args *args, const char *flag, const char *text) {
 			return;
 		}
 	}
-	log_error("%s: expected idle, typing, revealed, visible, checking, "
-		  "failed, caps, info, error or offline; ignoring it",
-		flag);
+	log_error("%s: expected a state --help lists; ignoring it", flag);
 	args->ok = false;
 }
 

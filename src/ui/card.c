@@ -17,7 +17,8 @@
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
-bool ui_shows_eye(const struct ui_content *content) {
+// the eye shows while the field hides what is typed and takes keys
+static bool shows_eye(const struct ui_content *content) {
 	const struct conversation *c = content->conversation;
 	return content->config->input.reveal_toggle &&
 	       !conversation_visible(c) && !conversation_checking(c);
@@ -271,7 +272,7 @@ static void draw_field(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	const struct config *config = content->config;
 	uint32_t scale = ui->scale;
 	double s = scale_factor(scale);
-	bool eye = ui_shows_eye(content);
+	bool eye = shows_eye(content);
 	struct ui_field f = ui_field_place(rect->width, eye);
 	double left = scale_physical(scale, f.box.x);
 	double top = scale_physical(scale, f.box.y);
@@ -356,7 +357,7 @@ enum ui_hit ui_hit(const struct ui_content *content, enum ui_part part,
 	if (content->sessions->count > 0 && inside(&selector, x, y)) {
 		return UI_HIT_SELECTOR;
 	}
-	bool eye = ui_shows_eye(content);
+	bool eye = shows_eye(content);
 	struct ui_field f = ui_field_place(rect->width, eye);
 	if (y < f.box.y || y >= f.box.y + f.box.height) {
 		return UI_HIT_NONE;

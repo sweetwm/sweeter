@@ -49,7 +49,9 @@ enum key_action key_translate(struct xkb_state *state,
 	if (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {
 		action = KEY_SUBMIT;
 	} else if (sym == XKB_KEY_Escape ||
-		   (ctrl && (sym == XKB_KEY_u || sym == XKB_KEY_U))) {
+		   (ctrl && (sym == XKB_KEY_u || sym == XKB_KEY_U)) ||
+		   // a word delete would show where a hidden field's spaces are
+		   (ctrl && sym == XKB_KEY_BackSpace)) {
 		action = KEY_CLEAR;
 	} else if (sym == XKB_KEY_Tab) {
 		action = KEY_NEXT;

@@ -1,5 +1,6 @@
 #include "input/keyboard.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -12,6 +13,7 @@
 #include "input/input.h"
 #include "input/symbols.h"
 #include "log.h"
+#include "utf8.h"
 
 enum {
 	// real keymaps are well under 1 MiB; this only bounds a hostile one
@@ -22,6 +24,8 @@ enum {
 	// used until the compositor sends its own timing
 	REPEAT_RATE_DEFAULT = 25,
 	REPEAT_DELAY_DEFAULT = 600,
+	LAYOUT_NAME_MAX = 48,
+	LAYOUTS_LINE_SIZE = 256,
 };
 
 struct keyboard {
@@ -33,6 +37,8 @@ struct keyboard {
 	struct xkb_compose_state *compose;
 	// the layouts' short codes, from the keymap's text
 	struct symbols symbols;
+	// what was last logged, so a keymap sent again logs nothing
+	char layouts[LAYOUTS_LINE_SIZE];
 	int32_t repeat_rate;
 	int32_t repeat_delay;
 };
@@ -56,6 +62,33 @@ static struct xkb_keymap *compile(struct xkb_context *xkb, int fd,
 	}
 	munmap(text, size);
 	return keymap;
+}
+
+// says what the password is typed in, such as "LV (Latvian), US (English (US))"
+static void log_layouts(struct keyboard *keyboard) {
+	struct xkb_keymap *keymap = keyboard->keymap;
+	char line[LAYOUTS_LINE_SIZE] = "";
+	size_t used = 0;
+	xkb_layout_index_t count = xkb_keymap_num_layouts(keymap);
+	for (xkb_layout_index_t i = 0; i < count && i < SYMBOLS_GROUPS; i++) {
+		const char *code = keyboard->symbols.code[i];
+		const char *name = xkb_keymap_layout_get_name(keymap, i);
+		char clean[LAYOUT_NAME_MAX + 1];
+		size_t length = name ? utf8_line(name, strlen(name), clean,
+					       LAYOUT_NAME_MAX)
+				     : 0;
+		clean[length] = '\0';
+		int n = snprintf(line + used, sizeof line - used, "%s%s (%s)",
+			i > 0 ? ", " : "", code[0] ? code : "?", clean);
+		if (n < 0 || (size_t)n >= sizeof line - used) {
+			break;
+		}
+		used += (size_t)n;
+	}
+	if (strcmp(line, keyboard->layouts) != 0) {
+		memcpy(keyboard->layouts, line, sizeof line);
+		log_info("keymap layouts: %s", line);
+	}
 }
 
 // a keymap that cannot be used leaves the previous one in place
@@ -83,6 +116,7 @@ static void keyboard_keymap(void *data, struct wl_keyboard *wl, uint32_t format,
 	keyboard->keymap = keymap;
 	keyboard->state = state;
 	keyboard->symbols = symbols;
+	log_layouts(keyboard);
 	// the layout pill follows a new keymap before any key
 	input_status(keyboard->input, state, &symbols);
 	if (keyboard->compose) {

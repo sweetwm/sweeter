@@ -19,6 +19,15 @@ let
   '';
   stateDir = cfg.settings.state.dir or "/var/cache/sweeter";
   greeter = config.services.greetd.settings.default_session.user;
+  # cage takes its keymap from these alone, so the password is typed in the
+  # system's layout
+  xkb = config.services.xserver.xkb;
+  xkbEnv = lib.filterAttrs (_: value: value != "") {
+    XKB_DEFAULT_LAYOUT = xkb.layout;
+    XKB_DEFAULT_VARIANT = xkb.variant;
+    XKB_DEFAULT_OPTIONS = xkb.options;
+    XKB_DEFAULT_MODEL = xkb.model;
+  };
 in
 {
   options.services.sweeter = {
@@ -66,7 +75,11 @@ in
       example = {
         WLR_NO_HARDWARE_CURSORS = "1";
       };
-      description = "Environment variables for cage and the greeter.";
+      description = ''
+        Environment variables for cage and the greeter. The keyboard comes
+        from services.xserver.xkb as XKB_DEFAULT_* variables; one set here
+        wins.
+      '';
     };
 
     fontPackages = lib.mkOption {
@@ -86,7 +99,7 @@ in
       settings.default_session.command = lib.escapeShellArgs (
         [ "env" ]
         ++ lib.mapAttrsToList (name: value: "${name}=${value}") (
-          { XDG_DATA_DIRS = dataDirs; } // cfg.environment
+          { XDG_DATA_DIRS = dataDirs; } // xkbEnv // cfg.environment
         )
         ++ [
           (lib.getExe pkgs.cage)

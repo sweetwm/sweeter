@@ -150,9 +150,16 @@ bool file_write_all(int fd, const void *data, size_t length) {
 	return true;
 }
 
+// a directory passes X_OK too, but exec refuses it
+static bool executable(const char *path) {
+	struct stat info;
+	return stat(path, &info) == 0 && S_ISREG(info.st_mode) &&
+	       access(path, X_OK) == 0;
+}
+
 bool file_program_found(const char *program) {
 	if (program[0] == '/') {
-		return access(program, X_OK) == 0;
+		return executable(program);
 	}
 	const char *path = getenv("PATH");
 	if (strchr(program, '/') || !path) {
@@ -165,7 +172,7 @@ bool file_program_found(const char *program) {
 		int n = snprintf(candidate, sizeof candidate, "%.*s/%s",
 			(int)length, at, program);
 		if (length > 0 && n > 0 && (size_t)n < sizeof candidate &&
-			access(candidate, X_OK) == 0) {
+			executable(candidate)) {
 			return true;
 		}
 		at = colon ? colon + 1 : NULL;

@@ -208,6 +208,8 @@ static void collect(struct app *app) {
 			log_info("background ready in %.1f ms",
 				elapsed_ms(app->start));
 			app->background_shown = true;
+			// now, so the first key does not wait for it
+			input_load_compose(&app->input);
 		}
 	}
 }

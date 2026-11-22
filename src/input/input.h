@@ -78,6 +78,9 @@ bool input_init(struct input *input, struct conversation *conversation,
 
 void input_finish(struct input *input);
 
+// parses the locale's Compose file once, a cold read is slow on a spinning disk
+void input_load_compose(struct input *input);
+
 void input_press(struct input *input, struct keyboard *keyboard, uint32_t key);
 
 void input_release(

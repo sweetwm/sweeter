@@ -360,8 +360,8 @@ static bool take_user(struct conversation *c, struct secret *text) {
 bool conversation_submit(
 	struct conversation *conversation, struct secret *text) {
 	struct conversation *c = conversation;
+	// the loss was logged once and the status line says it
 	if (!online(c)) {
-		log_warn("not connected to greetd; cannot log in");
 		return false;
 	}
 	if (c->state == CONVERSATION_IDLE) {

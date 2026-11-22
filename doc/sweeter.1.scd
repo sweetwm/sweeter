@@ -31,7 +31,7 @@ missing, are skipped. With none, *session.command* is used.
 # USERS
 
 The switcher lists users with a uid between *UID_MIN* and *UID_MAX* of
-_/etc/login.defs_ and a login shell. Anyone else can use Other user. The last
+_/etc/login.defs_, or in systemd-homed's range, and a login shell. Anyone else can use Other user. The last
 login and each user's last session are remembered.
 
 The picture is _/var/lib/AccountsService/icons/LOGIN_ or

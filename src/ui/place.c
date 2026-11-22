@@ -23,8 +23,9 @@ bool ui_shows(const struct ui_content *content, enum ui_part part) {
 		return content->hostname[0] != '\0';
 	case UI_STATUS:
 		return config->status.battery || config->status.wifi;
-	case UI_CARD:
 	case UI_USERS:
+		return config->accounts.list;
+	case UI_CARD:
 	case UI_LAYOUT:
 	case UI_PARTS:
 		break;

@@ -245,7 +245,8 @@ int app_preview(const struct config *config, const char *notice,
 	}
 	struct conversation conversation;
 	conversation_init(&conversation,
-		users_initial(&users, "", config->accounts.default_user),
+		users_initial(&users, config->accounts.list, "",
+			config->accounts.default_user),
 		&sessions);
 	struct input input = {
 		.conversation = &conversation,

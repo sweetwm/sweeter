@@ -156,8 +156,9 @@ static void render(struct app *app) {
 			wifi_watch(&app->wifi, &app->link_fd);
 		}
 		state_load(&app->state, config->state.dir);
-		const char *login = users_initial(&app->users, app->state.user,
-			config->accounts.default_user);
+		const char *login =
+			users_initial(&app->users, config->accounts.list,
+				app->state.user, config->accounts.default_user);
 		conversation_switch(&app->conversation, login, strlen(login));
 		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
 		sessions_load(&app->sessions, getenv("XDG_DATA_DIRS"),
@@ -214,10 +215,12 @@ static void collect(struct app *app) {
 	}
 }
 
-// only a listed login is remembered, so a typo or a hidden user never is
+// only a login the switcher's filter keeps is remembered, so a typo or a
+// hidden user never is
 static void remember(struct app *app) {
 	const struct conversation *c = &app->conversation;
-	if (users_find(&app->users, c->user) == app->users.count) {
+	const struct config *config = app->content.config;
+	if (!users_passes(&app->users, c->user, &config->accounts.hide)) {
 		return;
 	}
 	const struct session *session = sessions_chosen(&app->sessions);
@@ -412,7 +415,8 @@ int app_run(const struct config *config, const char *notice,
 		.worker = &app.worker,
 		.notice = notice,
 	};
-	conversation_init(&app.conversation, config->accounts.default_user,
+	conversation_init(&app.conversation,
+		config->accounts.list ? config->accounts.default_user : "",
 		&app.sessions);
 	avatar_init(&app.avatar, config->accounts.avatar_dir, &app.worker);
 	ui_content_start(&app.content, &app.clock);

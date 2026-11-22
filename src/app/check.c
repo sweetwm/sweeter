@@ -125,6 +125,10 @@ bool app_check(const struct config *config, bool config_ok) {
 		log_info(
 			"user %s: %s", users.list[i].login, users.list[i].name);
 	}
+	if (!config->accounts.list && config->accounts.default_user[0]) {
+		log_warn("accounts.default is not used while accounts.list is "
+			 "false");
+	}
 	struct state state;
 	state_load(&state, config->state.dir);
 	// an empty command hides its button on purpose, a missing one is

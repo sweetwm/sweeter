@@ -21,11 +21,14 @@ struct users {
 	struct user list[USERS_MAX];
 	size_t count;
 	size_t dropped;
+	// the uid range the list was read with
+	uid_t min;
+	uid_t max;
 };
 
 void users_parse_defs(const char *text, size_t length, uid_t *min, uid_t *max);
 
-// within the uid range, with a login shell, and not hidden
+// within the uid range or homed's, with a login shell, and not hidden
 bool users_keep(const struct passwd *account, uid_t min, uid_t max,
 	const struct config_list *hide);
 
@@ -38,7 +41,12 @@ void users_load(struct users *users, const struct config_list *hide);
 // the index of a listed login, or users->count
 size_t users_find(const struct users *users, const char *login);
 
-const char *users_initial(const struct users *users, const char *remembered,
-	const char *configured);
+// listed, or past a full list's cap and kept by the same filter
+bool users_passes(const struct users *users, const char *login,
+	const struct config_list *hide);
+
+// the login step when the list is off, so nothing names a user
+const char *users_initial(const struct users *users, bool listed,
+	const char *remembered, const char *configured);
 
 #endif

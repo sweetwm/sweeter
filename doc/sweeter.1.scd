@@ -47,6 +47,10 @@ seconds. A button whose command is empty or missing is hidden.
 Tab and Shift+Tab move between the field, the session selector, the user
 switcher and the power buttons; arrow keys and Enter work inside each.
 Escape closes a menu, cancels a login in progress, or clears the field.
+Ctrl+U and Ctrl+Backspace clear the field.
+
+The layout is the compositor's. Under cage set it in greetd's command:
+_env XKB_DEFAULT_LAYOUT=de cage -s -- sweeter_.
 
 # OPTIONS
 

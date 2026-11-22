@@ -12,6 +12,9 @@
 // shadow's defaults when login.defs does not say
 static const uid_t uid_min = 1000;
 static const uid_t uid_max = 60000;
+// systemd-homed's fixed range, outside login.defs' on most systems
+static const uid_t home_uid_min = 60001;
+static const uid_t home_uid_max = 60513;
 
 static bool blank(char c) {
 	return c == ' ' || c == '\t' || c == '\r';
@@ -75,8 +78,9 @@ void users_parse_defs(const char *text, size_t length, uid_t *min, uid_t *max) {
 
 bool users_keep(const struct passwd *account, uid_t min, uid_t max,
 	const struct config_list *hide) {
-	if (!account->pw_name || account->pw_uid < min ||
-		account->pw_uid > max) {
+	uid_t uid = account->pw_uid;
+	bool homed = uid >= home_uid_min && uid <= home_uid_max;
+	if (!account->pw_name || ((uid < min || uid > max) && !homed)) {
 		return false;
 	}
 	const char *shell = account->pw_shell ? account->pw_shell : "";
@@ -147,9 +151,9 @@ static void read_range(uid_t *min, uid_t *max) {
 
 void users_load(struct users *users, const struct config_list *hide) {
 	*users = (struct users){0};
-	uid_t min = 0;
-	uid_t max = 0;
-	read_range(&min, &max);
+	read_range(&users->min, &users->max);
+	uid_t min = users->min;
+	uid_t max = users->max;
 	setpwent();
 	for (const struct passwd *account = getpwent(); account;
 		account = getpwent()) {
@@ -163,7 +167,8 @@ void users_load(struct users *users, const struct config_list *hide) {
 			 "log in as Other user",
 			USERS_MAX, users->count + users->dropped);
 	}
-	log_info("found %zu users with uids %u to %u", users->count, min, max);
+	log_info("found %zu users with uids %u to %u and %u to %u (homed)",
+		users->count, min, max, home_uid_min, home_uid_max);
 }
 
 size_t users_find(const struct users *users, const char *login) {
@@ -174,8 +179,24 @@ size_t users_find(const struct users *users, const char *login) {
 	return i;
 }
 
-const char *users_initial(const struct users *users, const char *remembered,
-	const char *configured) {
+bool users_passes(const struct users *users, const char *login,
+	const struct config_list *hide) {
+	if (users_find(users, login) < users->count) {
+		return true;
+	}
+	// a complete list needs no lookup
+	if (users->dropped == 0) {
+		return false;
+	}
+	const struct passwd *account = getpwnam(login);
+	return account && users_keep(account, users->min, users->max, hide);
+}
+
+const char *users_initial(const struct users *users, bool listed,
+	const char *remembered, const char *configured) {
+	if (!listed) {
+		return "";
+	}
 	if (remembered[0] && users_find(users, remembered) < users->count) {
 		return remembered;
 	}

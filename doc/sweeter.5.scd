@@ -65,6 +65,10 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 
 # ACCOUNTS
 
+*accounts.list*
+	Show the user switcher. False starts with the login name typed first
+	and shows no user. Default _true_.
+
 *accounts.default*
 	The login shown when none is remembered. Default _""_, the first user.
 

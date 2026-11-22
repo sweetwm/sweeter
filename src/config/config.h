@@ -101,6 +101,8 @@ struct config {
 		char format[CONFIG_STRING_SIZE];
 	} clock, date;
 	struct {
+		// false shows no switcher and starts at the login step
+		bool list;
 		char default_user[CONFIG_STRING_SIZE];
 		struct config_list hide;
 		char avatar_dir[CONFIG_PATH_SIZE];

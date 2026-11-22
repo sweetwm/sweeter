@@ -73,6 +73,10 @@ enabled = true
 format = "%A, %B %-d"
 
 [accounts]
+# false shows no user switcher and always starts with the login name typed
+# first, so nothing on screen names a user; default and the last login are
+# not shown
+list = true
 # The login shown at start when none is remembered; empty means the first
 # user in the switcher, or, with none, the login name is typed first
 default = ""

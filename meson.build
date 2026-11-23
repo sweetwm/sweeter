@@ -83,6 +83,7 @@ sweeter = executable(
 	'src/accounts/user.c',
 	'src/accounts/users.c',
 	'src/app/check.c',
+	'src/app/hardware.c',
 	'src/app/preview.c',
 	'src/app/run.c',
 	'src/app/signals.c',

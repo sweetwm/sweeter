@@ -52,7 +52,7 @@ enum netlink_result netlink_read(
 			return NETLINK_READ_FAILED;
 		}
 		if (size == sizeof sender && sender.nl_pid == 0 &&
-			wanted(message, (size_t)length)) {
+			(!wanted || wanted(message, (size_t)length))) {
 			result = NETLINK_READ_CHANGED;
 		}
 	}

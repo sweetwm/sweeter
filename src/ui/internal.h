@@ -209,9 +209,6 @@ enum ui_hit ui_hit_menu(const struct ui_content *content,
 
 void ui_draw_users(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 
-// the part's width for this many users
-int32_t ui_users_width(size_t count);
-
 enum ui_hit ui_hit_users(const struct ui_content *content,
 	const struct ui_rect *rect, double x, double y, size_t *item);
 
@@ -220,14 +217,8 @@ void ui_draw_power(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 // the buttons' row, without the margin
 int32_t ui_power_buttons(size_t count);
 
-// the part's width for this many buttons
-int32_t ui_power_width(size_t count);
-
 enum ui_hit ui_hit_power(const struct ui_content *content,
 	const struct ui_rect *rect, double x, double y, size_t *item);
-
-// the part's width, the label's room included
-int32_t ui_pill_width(void);
 
 // the hostname or the layout pill
 void ui_draw_pill(struct ui *ui, enum ui_part part, cairo_t *cr,
@@ -243,8 +234,5 @@ int32_t ui_status_width(const struct ui_content *content);
 // Wi-Fi and the battery's level, as wide as its part so a level never
 // changes its size
 void ui_draw_status_pill(struct ui *ui, cairo_t *cr);
-
-// the clock part's height for the lines the config shows
-int32_t ui_clock_height(const struct config *config);
 
 #endif

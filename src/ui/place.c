@@ -33,7 +33,8 @@ bool ui_shows(const struct ui_content *content, enum ui_part part) {
 	return true;
 }
 
-int32_t ui_clock_height(const struct config *config) {
+// the clock part's height for the lines the config shows
+static int32_t clock_height(const struct config *config) {
 	int32_t height = config->clock.enabled ? ui_theme.time_line : 0;
 	if (config->date.enabled) {
 		height += (height > 0 ? ui_theme.date_gap : 0) +
@@ -75,8 +76,7 @@ static struct column stack(
 	const struct ui_content *content, int32_t height, int32_t step) {
 	struct column c = {
 		.clock = ui_shows(content, UI_CLOCK),
-		.clock_height =
-			round_up(ui_clock_height(content->config), step),
+		.clock_height = round_up(clock_height(content->config), step),
 		.gap = snap(ui_theme.clock_card_gap, step),
 		.card_height = round_up(
 			ui_theme.card_overhang + ui_theme.card_height, step),
@@ -148,7 +148,7 @@ static bool place_menu(const struct ui_content *content,
 	return ui_menu_rows(content, rect->height, &first) > 0;
 }
 
-int32_t ui_users_width(size_t count) {
+static int32_t users_width(size_t count) {
 	const struct ui_theme *t = &ui_theme;
 	int32_t items = (int32_t)count + 1;
 	return t->users_pad + items * t->users_item +
@@ -163,13 +163,14 @@ int32_t ui_power_buttons(size_t count) {
 }
 
 // the tooltip may be wider than the buttons
-int32_t ui_power_width(size_t count) {
+static int32_t power_width(size_t count) {
 	const struct ui_theme *t = &ui_theme;
 	int32_t buttons = ui_power_buttons(count) + 2 * t->power_margin;
 	return buttons > t->tip_room ? buttons : t->tip_room;
 }
 
-int32_t ui_pill_width(void) {
+// the label's room included
+static int32_t pill_width(void) {
 	const struct ui_theme *t = &ui_theme;
 	return 2 * t->pill_pad + t->pill_icon + t->pill_gap + t->pill_room;
 }
@@ -207,7 +208,7 @@ static bool place_power(const struct ui_content *content,
 	struct ui_rect *rect) {
 	const struct ui_theme *t = &ui_theme;
 	*rect = (struct ui_rect){
-		.width = round_up(ui_power_width(content->power->count), step),
+		.width = round_up(power_width(content->power->count), step),
 		.height = round_up(t->tip_height + t->tip_gap + t->power_item +
 					   t->power_margin,
 			step),
@@ -228,7 +229,7 @@ static bool place_users(const struct ui_content *content,
 	const struct ui_theme *t = &ui_theme;
 	*rect = (struct ui_rect){
 		.x = snap(t->users_left, step),
-		.width = round_up(ui_users_width(content->users->count), step),
+		.width = round_up(users_width(content->users->count), step),
 		.height = round_up(t->users_height, step),
 	};
 	int32_t top = height - t->users_bottom - rect->height;
@@ -257,7 +258,7 @@ static bool pill_fits(const struct top *top, enum ui_part part, int32_t edge,
 	struct ui_rect *rect) {
 	const struct ui_theme *t = &ui_theme;
 	int32_t step = top->step;
-	int32_t want = part == UI_STATUS ? top->status_width : ui_pill_width();
+	int32_t want = part == UI_STATUS ? top->status_width : pill_width();
 	*rect = (struct ui_rect){
 		.y = snap(t->pill_top, step),
 		.width = round_up(want, step),

@@ -283,7 +283,8 @@ static bool older(const struct timespec *a, const struct timespec *b) {
 }
 
 static size_t scan(int dir, struct entry *entries) {
-	int copy = dup(dir);
+	// its own offset, and close-on-exec from the start, unlike dup
+	int copy = openat(dir, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	DIR *stream = copy >= 0 ? fdopendir(copy) : NULL;
 	if (!stream) {
 		if (copy >= 0) {
@@ -291,8 +292,6 @@ static size_t scan(int dir, struct entry *entries) {
 		}
 		return 0;
 	}
-	// the copy shares dir's offset, which an earlier scan left at the end
-	rewinddir(stream);
 	size_t count = 0;
 	for (struct dirent *dirent = readdir(stream);
 		dirent && count < SCAN_MAX; dirent = readdir(stream)) {

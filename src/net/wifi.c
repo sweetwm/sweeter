@@ -84,25 +84,6 @@ int32_t wifi_bars(int32_t quality) {
 	return quality >= 30 ? 2 : 1;
 }
 
-// a truncated message still names its type
-bool wifi_link_message(const char *data, size_t length) {
-	size_t at = 0;
-	while (length - at >= sizeof(struct nlmsghdr)) {
-		struct nlmsghdr header;
-		memcpy(&header, data + at, sizeof header);
-		if (header.nlmsg_type == RTM_NEWLINK ||
-			header.nlmsg_type == RTM_DELLINK) {
-			return true;
-		}
-		size_t size = ((size_t)header.nlmsg_len + 3) & ~(size_t)3;
-		if (header.nlmsg_len < sizeof header || size > length - at) {
-			return false;
-		}
-		at += size;
-	}
-	return false;
-}
-
 // one interface's arcs, 0 while it is not up
 static int32_t link_bars(const char *root, const char *name, const char *proc,
 	size_t proc_length) {
@@ -207,7 +188,7 @@ bool wifi_update(struct wifi *wifi) {
 }
 
 bool wifi_event(struct wifi *wifi, int *fd) {
-	enum netlink_result result = netlink_read(*fd, wifi_link_message);
+	enum netlink_result result = netlink_read(*fd, NULL);
 	if (result == NETLINK_READ_FAILED) {
 		log_warn("lost the network link events: %m; Wi-Fi updates "
 			 "once a minute");

@@ -58,12 +58,15 @@ static void follow(struct app *app) {
 		app->input.changed = true;
 	}
 	// the conversation's login is plain text, as the user lookup needs;
-	// each login brings back its own last session
+	// each login brings back its own last session, unless picked for it
 	if (strcmp(c->user, app->user.login) != 0) {
 		user_lookup(&app->user, c->user, c->user_length);
 		avatar_show(&app->avatar, app->user.login);
-		sessions_remembered(
-			&app->sessions, state_session(&app->state, c->user));
+		if (!app->sessions.picked || !c->user_typed) {
+			sessions_remembered(&app->sessions,
+				state_session(&app->state, c->user));
+		}
+		app->sessions.picked = false;
 		app->input.changed = app->input.users_changed = true;
 	}
 	if (app->input.changed) {

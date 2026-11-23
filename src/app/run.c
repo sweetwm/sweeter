@@ -11,14 +11,12 @@
 #include "accounts/avatar.h"
 #include "accounts/user.h"
 #include "accounts/users.h"
+#include "app/internal.h"
 #include "app/signals.h"
 #include "app/worker.h"
 #include "greetd/conversation.h"
 #include "input/input.h"
 #include "log.h"
-#include "net/wifi.h"
-#include "power/battery.h"
-#include "power/lid.h"
 #include "power/power.h"
 #include "render/text.h"
 #include "sessions/sessions.h"
@@ -42,37 +40,6 @@ enum {
 	FD_UEVENT,
 	FD_LINK,
 	FD_COUNT,
-};
-
-struct app {
-	struct display display;
-	struct window window;
-	struct input input;
-	struct conversation conversation;
-	struct clock clock;
-	struct field field;
-	struct worker worker;
-	struct user user;
-	struct avatar avatar;
-	struct sessions sessions;
-	struct users users;
-	struct state state;
-	struct power power;
-	struct battery battery;
-	// the kernel's power supply events, -1 without a battery
-	int uevent_fd;
-	struct wifi wifi;
-	// the kernel's network link events, -1 without Wi-Fi
-	int link_fd;
-	// the clock's minute whose tick last read the hardware
-	time_t polled_minute;
-	char hostname[APP_HOSTNAME_SIZE];
-	struct ui_content content;
-	const struct timespec *start;
-	bool shown;
-	bool ui_shown;
-	bool background_shown;
-	int signal_fd;
 };
 
 static double elapsed_ms(const struct timespec *start) {
@@ -123,41 +90,6 @@ static void follow(struct app *app) {
 	}
 }
 
-// what the status pill holds sets its width, never the values shown
-static unsigned status_items(const struct app *app) {
-	return (app->battery.count > 0 ? 1U : 0U) |
-	       (app->wifi.count > 0 ? 2U : 0U);
-}
-
-// a plug change swaps the timeout, so unplugging starts the count
-static void watch_idle(struct app *app) {
-	uint32_t ms = power_idle_ms(&app->power, &app->battery);
-	if (ms == app->display.idle.ms) {
-		return;
-	}
-	if (ms > 0) {
-		log_info("suspend after %u min without input",
-			(unsigned)(ms / 60000));
-	} else {
-		log_info("no suspend when idle");
-	}
-	display_idle(&app->display, ms);
-}
-
-static void show_status(struct app *app, unsigned items) {
-	watch_idle(app);
-	if (items != status_items(app)) {
-		window_relayout(&app->window);
-	}
-	window_mark_dirty(&app->window, UI_STATUS);
-}
-
-// idle suspend reads the plug even with the pill off
-static bool reads_battery(const struct app *app) {
-	return app->content.config->status.battery ||
-	       app->power.idle_battery_ms != app->power.idle_ac_ms;
-}
-
 // drawing from the loop makes a burst of events cost one frame; fonts, the
 // worker and greetd come only once the first frame is out
 static void render(struct app *app) {
@@ -171,13 +103,7 @@ static void render(struct app *app) {
 		const struct config *config = app->content.config;
 		users_load(&app->users, &config->accounts.hide);
 		power_load(&app->power, config);
-		if (reads_battery(app)) {
-			battery_watch(&app->battery, &app->uevent_fd);
-		}
-		watch_idle(app);
-		if (config->status.wifi) {
-			wifi_watch(&app->wifi, &app->link_fd);
-		}
+		hardware_start(app);
 		state_load(&app->state, config->state.dir);
 		const char *login =
 			users_initial(&app->users, config->accounts.list,
@@ -262,14 +188,7 @@ static void tick(struct app *app) {
 		return;
 	}
 	app->polled_minute = app->clock.minute;
-	// nothing else tells us of a lid closed beside a monitor
-	outputs_set_lid(&app->display.outputs, lid_closed());
-	const struct config *config = app->content.config;
-	unsigned items = status_items(app);
-	bool battery = reads_battery(app) && battery_update(&app->battery);
-	if ((config->status.wifi && wifi_update(&app->wifi)) || battery) {
-		show_status(app, items);
-	}
+	hardware_poll(app);
 }
 
 // reads what the compositor sent before it closed, such as a protocol error
@@ -294,15 +213,7 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 	if (child && power_reap(&app->power)) {
 		app->input.changed = true;
 	}
-	// a wake that sends no input, such as a lid cage ignores, idles again
-	if (app->power.suspend_ended) {
-		app->power.suspend_ended = false;
-		display_idle(&app->display, app->display.idle.ms);
-	}
-	if (app->display.idle.idled) {
-		app->display.idle.idled = false;
-		app->input.changed |= power_idle(&app->power);
-	}
+	hardware_idle(app);
 	if (fds[FD_REPEAT].revents & POLLIN) {
 		input_repeat(&app->input);
 	}
@@ -321,16 +232,10 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 		collect(app);
 	}
 	if (fds[FD_UEVENT].revents) {
-		unsigned items = status_items(app);
-		if (battery_event(&app->battery, &app->uevent_fd)) {
-			show_status(app, items);
-		}
+		hardware_uevent(app);
 	}
 	if (fds[FD_LINK].revents) {
-		unsigned items = status_items(app);
-		if (wifi_event(&app->wifi, &app->link_fd)) {
-			show_status(app, items);
-		}
+		hardware_link(app);
 	}
 	if (fds[FD_GREETD].revents) {
 		conversation_ready(&app->conversation, fds[FD_GREETD].revents);
@@ -475,14 +380,9 @@ int app_run(const struct config *config, const char *notice,
 	power_finish(&app.power);
 	conversation_finish(&app.conversation);
 	clock_stop(&app.clock);
+	hardware_finish(&app);
 	if (app.signal_fd >= 0) {
 		close(app.signal_fd);
-	}
-	if (app.uevent_fd >= 0) {
-		close(app.uevent_fd);
-	}
-	if (app.link_fd >= 0) {
-		close(app.link_fd);
 	}
 	return status;
 }

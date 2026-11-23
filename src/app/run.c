@@ -192,6 +192,8 @@ static void tick(struct app *app) {
 	}
 	app->polled_minute = app->clock.minute;
 	hardware_poll(app);
+	// at most one retry a minute, never a loop
+	window_retry_ui(&app->window);
 }
 
 // reads what the compositor sent before it closed, such as a protocol error

@@ -188,7 +188,7 @@ void ui_glow(cairo_t *cr, double left, double top, double right, double bottom,
 const char *ui_initial(const char *name, char out[5]);
 
 // what sits on the panel: avatar, names, field and status line
-bool ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
+void ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect);
 
 // the one line under the field
 void ui_draw_status(struct ui *ui, cairo_t *cr, int32_t width);

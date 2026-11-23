@@ -126,6 +126,8 @@ struct ui {
 	struct text_digits digits;
 	cairo_surface_t *avatar;
 	unsigned avatar_generation;
+	// the picture could not be scaled at this scale: initials, no retry
+	bool avatar_failed;
 	// a dot per code point, three bytes each
 	char dots[UI_DOTS_MAX * 3 + 1];
 };

@@ -111,6 +111,7 @@ void ui_set_scale(struct ui *ui, uint32_t scale) {
 		set_fonts(ui);
 		cairo_surface_destroy(ui->avatar);
 		ui->avatar = NULL;
+		ui->avatar_failed = false;
 	}
 }
 

@@ -84,27 +84,28 @@ const char *ui_initial(const char *name, char out[5]) {
 }
 
 // the face: a picture, else initials, else a person while no login is known
-static bool draw_face(struct ui *ui, cairo_t *cr, double x, double y,
+static void draw_face(struct ui *ui, cairo_t *cr, double x, double y,
 	double radius, int32_t size) {
 	const struct ui_content *content = ui->content;
 	const struct config *config = content->config;
 	const struct avatar *avatar = content->avatar;
 	if (avatar->image) {
-		if (ui->avatar && ui->avatar_generation != avatar->generation) {
+		if (ui->avatar_generation != avatar->generation) {
 			cairo_surface_destroy(ui->avatar);
 			ui->avatar = NULL;
+			ui->avatar_failed = false;
 		}
-		if (!ui->avatar) {
+		if (!ui->avatar && !ui->avatar_failed) {
 			ui->avatar = cut(avatar->image, size);
 			ui->avatar_generation = avatar->generation;
+			ui->avatar_failed = !ui->avatar;
 		}
-		if (!ui->avatar) {
-			return false;
+		if (ui->avatar) {
+			cairo_set_source_surface(cr, ui->avatar,
+				round(x - radius), round(y - radius));
+			cairo_paint(cr);
+			return;
 		}
-		cairo_set_source_surface(
-			cr, ui->avatar, round(x - radius), round(y - radius));
-		cairo_paint(cr);
-		return true;
 	}
 	// the mockup's lit disc is the accent at a fifth, fading to a
 	// twentieth, over the panel
@@ -123,17 +124,16 @@ static bool draw_face(struct ui *ui, cairo_t *cr, double x, double y,
 	if (!content->user->login[0]) {
 		ui_set_source(cr, config->theme.muted, 1);
 		icon_person(cr, x, y, radius);
-		return true;
+		return;
 	}
 	char letter[5];
 	text_set(ui->initials, ui_initial(content->user->name, letter));
 	ui_set_source(cr, config->theme.text, 1);
 	text_draw_centred(cr, ui->initials, 2 * x, y);
-	return true;
 }
 
 // the accent ring, a panel-coloured gap, then the face
-static bool draw_avatar(struct ui *ui, cairo_t *cr, int32_t width) {
+static void draw_avatar(struct ui *ui, cairo_t *cr, int32_t width) {
 	const struct config *config = ui->content->config;
 	double s = scale_factor(ui->scale);
 	double size = scale_physical(ui->scale, ui_theme.avatar_size);
@@ -148,7 +148,7 @@ static bool draw_avatar(struct ui *ui, cairo_t *cr, int32_t width) {
 	ui_set_source(cr, gap, 1);
 	cairo_fill(cr);
 	double face = inner - ui_theme.avatar_border * s;
-	return draw_face(ui, cr, x, y, face, (int32_t)round(2 * face));
+	draw_face(ui, cr, x, y, face, (int32_t)round(2 * face));
 }
 
 static void draw_names(struct ui *ui, cairo_t *cr, int32_t width) {
@@ -322,16 +322,13 @@ static void draw_field(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	draw_text(ui, cr, &f, state);
 }
 
-bool ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
+void ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	int32_t width = scale_physical(ui->scale, rect->width);
-	if (!draw_avatar(ui, cr, width)) {
-		return false;
-	}
+	draw_avatar(ui, cr, width);
 	draw_names(ui, cr, width);
 	draw_field(ui, cr, rect);
 	ui_draw_selector(ui, cr, rect);
 	ui_draw_status(ui, cr, width);
-	return true;
 }
 
 static bool inside(const struct ui_rect *r, double x, double y) {

@@ -134,9 +134,7 @@ bool ui_draw(struct ui *ui, enum ui_part part, cairo_t *cr,
 		ui_draw_status_pill(ui, cr);
 	} else {
 		draw_card(ui, cr, rect, width);
-		if (!ui_draw_card(ui, cr, rect)) {
-			return false;
-		}
+		ui_draw_card(ui, cr, rect);
 	}
 	cairo_status_t status = cairo_status(cr);
 	if (status != CAIRO_STATUS_SUCCESS) {

@@ -148,6 +148,7 @@ void input_close_menu(struct input *input) {
 void input_choose(struct input *input, size_t index) {
 	if (index < input->sessions->count) {
 		input->sessions->chosen = index;
+		input->sessions->picked = input->conversation->user_length == 0;
 	}
 	input_close_menu(input);
 }

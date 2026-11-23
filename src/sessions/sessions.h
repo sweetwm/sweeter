@@ -27,6 +27,8 @@ struct sessions {
 	// session.default's, or the first
 	size_t preferred;
 	bool fallback;
+	// chosen in the menu at the login step, kept for the login typed next
+	bool picked;
 };
 
 // the console comes last, and always when nothing else is found

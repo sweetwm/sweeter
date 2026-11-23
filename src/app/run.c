@@ -163,7 +163,8 @@ static void render(struct app *app) {
 		conversation_connect(&app->conversation, getenv("GREETD_SOCK"));
 		sessions_load(&app->sessions, getenv("XDG_DATA_DIRS"),
 			config->session.command,
-			config->session.default_session);
+			config->session.default_session,
+			config->session.console);
 	}
 	if (app->shown) {
 		follow(app);

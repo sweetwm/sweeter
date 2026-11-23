@@ -49,10 +49,11 @@ static enum status_kind status(
 		return STATUS_OFFLINE;
 	}
 	const struct sessions *sessions = content->sessions;
-	if (sessions->count == 0 || sessions->fallback) {
+	// the console is last, so first means alone
+	if (sessions->list[0].console || sessions->fallback) {
 		*text = sessions->fallback ? "No session files; using "
 					     "session.command"
-					   : "No sessions found";
+					   : "No graphical sessions found";
 		return STATUS_SESSIONS;
 	}
 	return STATUS_NONE;

@@ -112,12 +112,12 @@ static void no_session(struct conversation *c, const char *why) {
 	cancel(c);
 }
 
-// session.command has no desktop names, so it gets only the type
+// session.command has no desktop names, so it gets only the type, and the
+// console runs on the VT
 static void start(struct conversation *c) {
 	const struct session *session = sessions_chosen(c->sessions);
 	struct command command;
-	if (!session || !exec_split(session->entry.exec,
-				strlen(session->entry.exec), &command)) {
+	if (!session || !sessions_command(session, c->user, &command)) {
 		no_session(c, "no session to start");
 		return;
 	}
@@ -128,9 +128,12 @@ static void start(struct conversation *c) {
 	snprintf(current, sizeof current, "XDG_CURRENT_DESKTOP=%s",
 		session->entry.desktops[0] ? session->entry.desktops
 					   : session->id);
-	const char *env[] = {"XDG_SESSION_TYPE=wayland", desktop, current};
+	const char *env[] = {session->console ? "XDG_SESSION_TYPE=tty"
+					      : "XDG_SESSION_TYPE=wayland",
+		desktop, current};
+	bool named = session->id[0] && !session->console;
 	if (!greetd_request_start(c->socket.out, command.argv, command.count,
-		    env, session->id[0] ? 3 : 1)) {
+		    env, named ? 3 : 1)) {
 		no_session(c, "the session's command is too long to send to "
 			      "greetd");
 		return;

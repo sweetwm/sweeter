@@ -110,6 +110,7 @@ struct config {
 	struct {
 		char default_session[CONFIG_STRING_SIZE];
 		char command[CONFIG_COMMAND_SIZE];
+		bool console;
 	} session;
 	struct {
 		// Exec lines, run without a shell, empty hides the button

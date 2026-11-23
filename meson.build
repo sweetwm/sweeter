@@ -142,6 +142,7 @@ sweeter = executable(
 	'src/wayland/backdrop.c',
 	'src/wayland/buffer.c',
 	'src/wayland/display.c',
+	'src/wayland/idle.c',
 	'src/wayland/outputs.c',
 	'src/wayland/panel.c',
 	'src/wayland/parts.c',

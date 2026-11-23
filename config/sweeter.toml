@@ -107,6 +107,11 @@ console = true
 suspend = "systemctl suspend"
 reboot = "systemctl reboot"
 shutdown = "systemctl poweroff"
+# Minutes without a key or pointer move before suspend runs, 0 for never:
+# on battery (a battery discharging), and on mains power or without a
+# battery. Each count starts again on a plug change and after a suspend
+idle_suspend_battery = 20
+idle_suspend_ac = 0
 
 [state]
 # The greeter user's own directory; the background cache goes in cache/

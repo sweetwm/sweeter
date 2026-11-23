@@ -67,7 +67,8 @@ static const struct config defaults = {
 	// loginctl lost these verbs in systemd 262; elogind sets loginctl here
 	.power = {.suspend = "systemctl suspend",
 		.reboot = "systemctl reboot",
-		.shutdown = "systemctl poweroff"},
+		.shutdown = "systemctl poweroff",
+		.idle_suspend_battery = 20},
 	.accounts = {.list = true},
 	.session = {.console = true},
 	.state = {.dir = "/var/cache/sweeter"},
@@ -151,6 +152,9 @@ static const struct config_key keys[] = {
 	KEY("power.suspend", CONFIG_COMMAND, power.suspend),
 	KEY("power.reboot", CONFIG_COMMAND, power.reboot),
 	KEY("power.shutdown", CONFIG_COMMAND, power.shutdown),
+	// a day at most, and in milliseconds within 32 bits
+	INT("power.idle_suspend_battery", power.idle_suspend_battery, 0, 1440),
+	INT("power.idle_suspend_ac", power.idle_suspend_ac, 0, 1440),
 	KEY("state.dir", CONFIG_PATH, state.dir),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("output.main", CONFIG_STRING, output.main),

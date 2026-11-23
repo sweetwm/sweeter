@@ -6,6 +6,7 @@
 #include <wayland-client.h>
 
 #include "cursor-shape-v1-client-protocol.h"
+#include "ext-idle-notify-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "log.h"
 #include "viewporter-client-protocol.h"
@@ -26,6 +27,8 @@ enum {
 	VIEWPORTER_VERSION = 1,
 	FRACTIONAL_SCALE_VERSION = 1,
 	CURSOR_SHAPE_VERSION = 1,
+	// 2 adds only a notification that ignores inhibitors
+	IDLE_NOTIFIER_VERSION = 1,
 	// 7 maps the keymap MAP_PRIVATE
 	SEAT_VERSION = 7,
 };
@@ -56,6 +59,9 @@ static void add_seat(struct display *display, uint32_t name, uint32_t version) {
 		return;
 	}
 	wl_list_insert(display->seats.prev, &seat->link);
+	if (display->idle.ms > 0 && !display->idle.seat) {
+		display_idle(display, display->idle.ms);
+	}
 }
 
 static bool is(const char *interface, const struct wl_interface *wanted) {
@@ -99,6 +105,11 @@ static void registry_global(void *data, struct wl_registry *registry,
 		display->cursor_shape = bind(registry, name,
 			&wp_cursor_shape_manager_v1_interface, version,
 			CURSOR_SHAPE_VERSION);
+	} else if (!display->idle.notifier &&
+		   is(interface, &ext_idle_notifier_v1_interface)) {
+		display->idle.notifier =
+			bind(registry, name, &ext_idle_notifier_v1_interface,
+				version, IDLE_NOTIFIER_VERSION);
 	} else if (!display->outputs.manager &&
 		   is(interface, &zxdg_output_manager_v1_interface)) {
 		outputs_add_manager(&display->outputs, registry, name, version);
@@ -120,6 +131,10 @@ static void registry_global_remove(
 	wl_list_for_each(seat, &display->seats, link) {
 		if (seat->global == name) {
 			wl_list_remove(&seat->link);
+			// the notification goes before its seat
+			if (display->idle.seat == seat->wl) {
+				display_idle(display, display->idle.ms);
+			}
 			seat_destroy(seat);
 			return;
 		}
@@ -200,7 +215,20 @@ bool display_connect(struct display *display, struct input *input) {
 			 "whole window",
 			zxdg_output_manager_v1_interface.name);
 	}
+	if (!display->idle.notifier) {
+		log_info("the compositor does not offer %s; no suspend when "
+			 "idle",
+			ext_idle_notifier_v1_interface.name);
+	}
 	return true;
+}
+
+void display_idle(struct display *display, uint32_t ms) {
+	struct seat *seat = NULL;
+	if (!wl_list_empty(&display->seats)) {
+		seat = wl_container_of(display->seats.next, seat, link);
+	}
+	idle_watch(&display->idle, seat ? seat->wl : NULL, ms);
 }
 
 void display_log_lost(struct display *display) {
@@ -222,6 +250,7 @@ void display_disconnect(struct display *display) {
 	if (!display->wl) {
 		return;
 	}
+	idle_finish(&display->idle);
 	struct seat *seat = NULL;
 	struct seat *next = NULL;
 	wl_list_for_each_safe(seat, next, &display->seats, link) {

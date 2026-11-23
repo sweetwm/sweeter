@@ -11,8 +11,12 @@
 #include "config/config.h"
 #include "fs/file.h"
 #include "log.h"
+#include "power/battery.h"
 
-enum { POWER_CONFIRM_MS = 4000 };
+enum {
+	POWER_CONFIRM_MS = 4000,
+	MINUTE_MS = 60 * 1000,
+};
 
 extern char **environ;
 
@@ -65,6 +69,14 @@ bool power_load(struct power *power, const struct config *config) {
 		}
 	}
 	power->armed = power->count;
+	bool suspends = power->count > 0 && power->shown[0] == POWER_SUSPEND;
+	power->idle_battery_ms =
+		suspends ? (uint32_t)config->power.idle_suspend_battery *
+				   MINUTE_MS
+			 : 0;
+	power->idle_ac_ms =
+		suspends ? (uint32_t)config->power.idle_suspend_ac * MINUTE_MS
+			 : 0;
 	return found;
 }
 
@@ -176,6 +188,7 @@ bool power_reap(struct power *power) {
 			continue;
 		}
 		power->pids[i] = 0;
+		power->suspend_ended |= i == POWER_SUSPEND;
 		if (done < 0 ||
 			(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
 			continue;
@@ -191,4 +204,22 @@ bool power_reap(struct power *power) {
 		failed = true;
 	}
 	return failed;
+}
+
+uint32_t power_idle_ms(
+	const struct power *power, const struct battery *battery) {
+	return battery->count > 0 && !battery->charging ? power->idle_battery_ms
+							: power->idle_ac_ms;
+}
+
+bool power_idle(struct power *power) {
+	if (power->count == 0 || power->shown[0] != POWER_SUSPEND) {
+		return false;
+	}
+	log_info("no input for a while; suspending");
+	if (run(power, POWER_SUSPEND)) {
+		return false;
+	}
+	power->failed = POWER_SUSPEND;
+	return true;
 }

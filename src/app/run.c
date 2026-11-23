@@ -129,11 +129,33 @@ static unsigned status_items(const struct app *app) {
 	       (app->wifi.count > 0 ? 2U : 0U);
 }
 
+// a plug change swaps the timeout, so unplugging starts the count
+static void watch_idle(struct app *app) {
+	uint32_t ms = power_idle_ms(&app->power, &app->battery);
+	if (ms == app->display.idle.ms) {
+		return;
+	}
+	if (ms > 0) {
+		log_info("suspend after %u min without input",
+			(unsigned)(ms / 60000));
+	} else {
+		log_info("no suspend when idle");
+	}
+	display_idle(&app->display, ms);
+}
+
 static void show_status(struct app *app, unsigned items) {
+	watch_idle(app);
 	if (items != status_items(app)) {
 		window_relayout(&app->window);
 	}
 	window_mark_dirty(&app->window, UI_STATUS);
+}
+
+// idle suspend reads the plug even with the pill off
+static bool reads_battery(const struct app *app) {
+	return app->content.config->status.battery ||
+	       app->power.idle_battery_ms != app->power.idle_ac_ms;
 }
 
 // drawing from the loop makes a burst of events cost one frame; fonts, the
@@ -149,9 +171,10 @@ static void render(struct app *app) {
 		const struct config *config = app->content.config;
 		users_load(&app->users, &config->accounts.hide);
 		power_load(&app->power, config);
-		if (config->status.battery) {
+		if (reads_battery(app)) {
 			battery_watch(&app->battery, &app->uevent_fd);
 		}
+		watch_idle(app);
 		if (config->status.wifi) {
 			wifi_watch(&app->wifi, &app->link_fd);
 		}
@@ -243,7 +266,7 @@ static void tick(struct app *app) {
 	outputs_set_lid(&app->display.outputs, lid_closed());
 	const struct config *config = app->content.config;
 	unsigned items = status_items(app);
-	bool battery = config->status.battery && battery_update(&app->battery);
+	bool battery = reads_battery(app) && battery_update(&app->battery);
 	if ((config->status.wifi && wifi_update(&app->wifi)) || battery) {
 		show_status(app, items);
 	}
@@ -270,6 +293,15 @@ static bool dispatch(struct app *app, const struct pollfd fds[FD_COUNT]) {
 	// a failure shows on the status line
 	if (child && power_reap(&app->power)) {
 		app->input.changed = true;
+	}
+	// a wake that sends no input, such as a lid cage ignores, idles again
+	if (app->power.suspend_ended) {
+		app->power.suspend_ended = false;
+		display_idle(&app->display, app->display.idle.ms);
+	}
+	if (app->display.idle.idled) {
+		app->display.idle.idled = false;
+		app->input.changed |= power_idle(&app->power);
 	}
 	if (fds[FD_REPEAT].revents & POLLIN) {
 		input_repeat(&app->input);

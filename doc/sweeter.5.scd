@@ -119,6 +119,10 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 	button. Defaults _"systemctl suspend"_, _"systemctl reboot"_,
 	_"systemctl poweroff"_.
 
+*power.idle_suspend_battery*, *power.idle_suspend_ac*
+	Minutes without input before *power.suspend* runs, on battery and on
+	mains power; 0 for never. Defaults _20_ and _0_.
+
 # STATE
 
 *state.dir*

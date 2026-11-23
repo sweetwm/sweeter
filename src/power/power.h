@@ -3,10 +3,12 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #include "sessions/exec.h"
 
+struct battery;
 struct config;
 
 enum power_action {
@@ -25,6 +27,11 @@ struct power {
 	size_t armed;
 	int timer_fd;
 	enum power_action failed;
+	// the suspend after no input, 0 for never, and none without its button
+	uint32_t idle_battery_ms;
+	uint32_t idle_ac_ms;
+	// a suspend command ended, so the idle count starts over
+	bool suspend_ended;
 };
 
 bool power_init(struct power *power);
@@ -50,5 +57,13 @@ void power_expire(struct power *power);
 
 // after SIGCHLD; true when a command failed
 bool power_reap(struct power *power);
+
+// on battery is a battery that discharges, as the status pill reads it
+uint32_t power_idle_ms(
+	const struct power *power, const struct battery *battery);
+
+// suspends after no input; true when it failed to start, which shows as a
+// press's failure would
+bool power_idle(struct power *power);
 
 #endif

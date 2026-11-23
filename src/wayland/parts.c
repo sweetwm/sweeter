@@ -164,8 +164,8 @@ bool window_render_ui(struct window *window, const struct ui_content *content) {
 	bool ok = true;
 	bool committed = render_parts(window, content, &ok);
 	if (!ok) {
-		log_error("dropping the UI until the next size or scale "
-			  "change; the background stays");
+		log_error("dropping the UI until the next minute, size or "
+			  "scale change; the background stays");
 		window_drop_ui(window);
 		window->ui_failed = true;
 	}
@@ -180,6 +180,10 @@ void window_mark_dirty(struct window *window, enum ui_part part) {
 
 void window_relayout(struct window *window) {
 	window->relayout = true;
+}
+
+void window_retry_ui(struct window *window) {
+	window->ui_failed = false;
 }
 
 bool window_shows(const struct window *window, enum ui_part part) {

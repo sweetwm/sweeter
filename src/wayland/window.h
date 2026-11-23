@@ -81,6 +81,9 @@ void window_mark_dirty(struct window *window, enum ui_part part);
 // places the parts again before the next draw, as when the menu opens
 void window_relayout(struct window *window);
 
+// lets a UI dropped by a failed draw come back at the next draw
+void window_retry_ui(struct window *window);
+
 // the part is placed and mapped, or about to be
 bool window_shows(const struct window *window, enum ui_part part);
 

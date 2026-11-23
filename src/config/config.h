@@ -117,6 +117,9 @@ struct config {
 		char suspend[CONFIG_COMMAND_SIZE];
 		char reboot[CONFIG_COMMAND_SIZE];
 		char shutdown[CONFIG_COMMAND_SIZE];
+		// minutes without input, 0 for never
+		int32_t idle_suspend_battery;
+		int32_t idle_suspend_ac;
 	} power;
 	struct {
 		// owned by the greeter user; the raster cache is cache/ in it

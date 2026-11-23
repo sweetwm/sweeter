@@ -9,9 +9,6 @@
 #include "ui/ui.h"
 #include "wayland/scale.h"
 
-// the menu tags every session alike: X11 sessions are not offered
-static const char tag[] = "Wayland";
-
 struct ui_rect ui_selector_place(int32_t width) {
 	struct ui_field field = ui_field_place(width, false);
 	return (struct ui_rect){
@@ -111,7 +108,8 @@ static void draw_item(struct ui *ui, cairo_t *cr, size_t index, double x,
 	text_draw(cr, ui->menu_tile,
 		tile_x + (tile - text_width(ui->menu_tile)) / 2, centre);
 
-	text_set(ui->menu_tag, tag);
+	// X11 sessions are not offered
+	text_set(ui->menu_tag, session->console ? "TTY" : "Wayland");
 	double tag_height = t->tag_height * s;
 	double tag_right = x + width - t->menu_item_pad * s;
 	double tag_left =

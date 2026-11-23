@@ -95,6 +95,9 @@ default = ""
 # The session to start when no session file is found, as a desktop entry
 # Exec line, for example "sway --unsupported-gpu" or "sh -c \"exec sweets\""
 command = ""
+# List Console last: the login's shell on the text console, the way in when
+# no graphical session works. It is listed anyway when nothing else is found
+console = true
 
 [power]
 # The power buttons' commands, split like a session.command and run without

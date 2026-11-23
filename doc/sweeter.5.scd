@@ -108,6 +108,10 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 	The session to start when no session file is found, as a desktop entry
 	*Exec* line. Default _""_.
 
+*session.console*
+	List Console, the login's shell on the text console, last among the
+	sessions; it is listed anyway when there is no other. Default _true_.
+
 # POWER
 
 *power.suspend*, *power.reboot*, *power.shutdown*

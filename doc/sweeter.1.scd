@@ -26,7 +26,8 @@ Once greetd accepts, *sweeter* exits and greetd starts the chosen session.
 
 Sessions are the desktop entries in _wayland-sessions/_ under each
 *XDG_DATA_DIRS* directory. Hidden entries, and those whose *TryExec* is
-missing, are skipped. With none, *session.command* is used.
+missing, are skipped. With none, *session.command* is used. Console, last,
+starts the login's shell on the text console.
 
 # USERS
 

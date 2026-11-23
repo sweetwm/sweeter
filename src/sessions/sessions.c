@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <dirent.h>
 #include <limits.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +12,6 @@
 #include "config/config.h"
 #include "fs/file.h"
 #include "log.h"
-#include "sessions/exec.h"
 #include "utf8.h"
 
 enum {
@@ -142,6 +142,14 @@ static void fall_back(struct sessions *sessions, const char *command) {
 	sessions->fallback = true;
 }
 
+static void add_console(struct sessions *sessions) {
+	sessions->list[sessions->count++] = (struct session){
+		.id = SESSIONS_CONSOLE_ID,
+		.entry = {.name = "Console"},
+		.console = true,
+	};
+}
+
 // by file name, else by the name the menu shows
 static bool find(
 	const struct sessions *sessions, const char *name, size_t *index) {
@@ -169,7 +177,7 @@ static bool choose(struct sessions *sessions, const char *preferred) {
 }
 
 bool sessions_load(struct sessions *sessions, const char *data_dirs,
-	const char *command, const char *preferred) {
+	const char *command, const char *preferred, bool console) {
 	*sessions = (struct sessions){0};
 	struct scan scan = {.sessions = sessions};
 	// the XDG base directory default
@@ -193,14 +201,18 @@ bool sessions_load(struct sessions *sessions, const char *data_dirs,
 	}
 	if (sessions->count > 0) {
 		log_info("found %zu sessions", sessions->count);
-		return choose(sessions, preferred);
-	}
-	fall_back(sessions, command);
-	if (sessions->fallback) {
-		log_warn("no session files found; using session.command");
 	} else {
-		log_error("no session files found and session.command is "
-			  "empty; no session can start");
+		fall_back(sessions, command);
+		if (sessions->fallback) {
+			log_warn("no session files found; using "
+				 "session.command");
+		} else {
+			log_warn("no session files found and session.command "
+				 "is empty; only the console can start");
+		}
+	}
+	if (console || sessions->count == 0) {
+		add_console(sessions);
 	}
 	return choose(sessions, preferred);
 }
@@ -213,4 +225,25 @@ void sessions_remembered(struct sessions *sessions, const char *id) {
 
 const struct session *sessions_chosen(const struct sessions *sessions) {
 	return sessions->count > 0 ? &sessions->list[sessions->chosen] : NULL;
+}
+
+// passwd(5): an empty shell is sh; greetd fails a login it cannot look up
+static bool console_command(const char *login, struct command *command) {
+	const struct passwd *account = getpwnam(login);
+	const char *shell = account && account->pw_shell && account->pw_shell[0]
+				    ? account->pw_shell
+				    : "sh";
+	*command = (struct command){.count = 1};
+	int n = snprintf(command->bytes, sizeof command->bytes, "%s", shell);
+	command->argv[0] = command->bytes;
+	return n > 0 && (size_t)n < sizeof command->bytes;
+}
+
+bool sessions_command(const struct session *session, const char *login,
+	struct command *command) {
+	if (session->console) {
+		return console_command(login, command);
+	}
+	return exec_split(
+		session->entry.exec, strlen(session->entry.exec), command);
 }

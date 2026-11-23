@@ -112,7 +112,8 @@ bool app_check(const struct config *config, bool config_ok) {
 	// none found is logged but not a failure: a build host has none
 	struct sessions sessions;
 	ok &= sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
-		config->session.command, config->session.default_session);
+		config->session.command, config->session.default_session,
+		config->session.console);
 	for (size_t i = 0; i < sessions.count; i++) {
 		const struct session *s = &sessions.list[i];
 		log_info("session %s: %s",

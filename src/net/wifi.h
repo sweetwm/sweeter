@@ -26,9 +26,6 @@ bool wifi_quality(
 
 int32_t wifi_bars(int32_t quality);
 
-// an rtnetlink message about a link
-bool wifi_link_message(const char *data, size_t length);
-
 bool wifi_read(const char *root, const char *proc, struct wifi *wifi);
 
 void wifi_watch(struct wifi *wifi, int *fd);

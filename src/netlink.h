@@ -15,7 +15,7 @@ enum netlink_result {
 	NETLINK_READ_FAILED,
 };
 
-// reads every waiting message
+// reads every waiting message; a NULL wanted takes every kernel message
 enum netlink_result netlink_read(
 	int fd, bool (*wanted)(const char *data, size_t length));
 

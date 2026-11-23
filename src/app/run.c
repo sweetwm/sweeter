@@ -155,8 +155,10 @@ static void collect(struct app *app) {
 		job = next) {
 		next = job->next;
 		bool ready = false;
-		if (job == &app->avatar.job && avatar_collect(&app->avatar)) {
-			window_mark_dirty(&app->window, UI_CARD);
+		if (job == &app->avatar.job) {
+			if (avatar_collect(&app->avatar)) {
+				window_mark_dirty(&app->window, UI_CARD);
+			}
 		} else if (window_collect(&app->window, job, &ready) && ready &&
 			   !app->background_shown) {
 			log_info("background ready in %.1f ms",

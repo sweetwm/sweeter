@@ -158,6 +158,7 @@ static const struct config_key keys[] = {
 	KEY("state.dir", CONFIG_PATH, state.dir),
 	KEY("input.reveal_toggle", CONFIG_BOOL, input.reveal_toggle),
 	KEY("output.main", CONFIG_STRING, output.main),
+	INT("output.zoom", output.zoom, 0, 300),
 	KEY("status.battery", CONFIG_BOOL, status.battery),
 	KEY("status.wifi", CONFIG_BOOL, status.wifi),
 	KEY("theme.font", CONFIG_STRING, theme.font),

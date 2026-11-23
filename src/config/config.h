@@ -131,6 +131,8 @@ struct config {
 	} input;
 	struct {
 		char main[CONFIG_STRING_SIZE];
+		// percent, 0 for automatic, 100 or less for none
+		int32_t zoom;
 	} output;
 	struct {
 		// the battery's level in the status pill, where there is one

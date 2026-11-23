@@ -73,6 +73,9 @@ ignored.
 *--user* _LOGIN_, *--session* _NAME_, *--output* _NAME_
 	Set *accounts.default*, *session.default* and *output.main*.
 
+*--zoom* _PERCENT_
+	Set *output.zoom*.
+
 *--check*
 	Check the configuration, sessions, users, images, *state.dir* and power
 	commands, list what was found, and exit. Exits 1 on a problem. An unset

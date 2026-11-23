@@ -140,30 +140,36 @@ static int64_t nearest(int64_t value, int64_t step) {
 	return (value + step / 2) / step * step;
 }
 
-// the nearest third or quarter, which keeps the grid fine
-static uint32_t zoom_for(int32_t width, int32_t height, uint32_t scale) {
+// the nearest third or quarter, which keeps the grid fine; percent 0 sizes
+// the UI as 1080p on the area
+static int64_t zoom_wanted(const struct ui_rect *area, uint32_t percent) {
 	const struct ui_theme *t = &ui_theme;
-	int64_t wide =
-		((int64_t)width * SCALE_DENOMINATOR + t->zoom_width / 2) /
-		t->zoom_width;
-	int64_t tall =
-		((int64_t)height * SCALE_DENOMINATOR + t->zoom_height / 2) /
-		t->zoom_height;
-	int64_t raw = wide < tall ? wide : tall;
+	int64_t raw = (int64_t)percent * SCALE_DENOMINATOR / 100;
+	if (percent == 0) {
+		int64_t wide = ((int64_t)area->width * SCALE_DENOMINATOR +
+				       t->zoom_width / 2) /
+			       t->zoom_width;
+		int64_t tall = ((int64_t)area->height * SCALE_DENOMINATOR +
+				       t->zoom_height / 2) /
+			       t->zoom_height;
+		raw = wide < tall ? wide : tall;
+	}
 	int64_t thirds = nearest(raw, SCALE_DENOMINATOR / 3);
 	int64_t quarters = nearest(raw, SCALE_DENOMINATOR / 4);
-	int64_t zoom =
-		llabs(thirds - raw) < llabs(quarters - raw) ? thirds : quarters;
-	if (zoom <= SCALE_DENOMINATOR || zoom > SCALE_MAX ||
-		zoom * scale > (int64_t)SCALE_MAX * SCALE_DENOMINATOR ||
-		zoom * scale % SCALE_DENOMINATOR != 0) {
-		return SCALE_DENOMINATOR;
-	}
-	return (uint32_t)zoom;
+	return llabs(thirds - raw) < llabs(quarters - raw) ? thirds : quarters;
 }
 
-void ui_zoom(const struct ui_rect *area, uint32_t scale, struct ui_view *view) {
-	uint32_t zoom = zoom_for(area->width, area->height, scale);
+// a third or quarter whose draw scale is whole 120ths
+static bool drawable(int64_t zoom, uint32_t scale) {
+	return (zoom % (SCALE_DENOMINATOR / 3) == 0 ||
+		       zoom % (SCALE_DENOMINATOR / 4) == 0) &&
+	       zoom <= SCALE_MAX &&
+	       zoom * scale <= (int64_t)SCALE_MAX * SCALE_DENOMINATOR &&
+	       zoom * scale % SCALE_DENOMINATOR == 0;
+}
+
+static void view_at(const struct ui_rect *area, uint32_t scale, uint32_t zoom,
+	struct ui_view *view) {
 	uint32_t drawn = (uint32_t)((uint64_t)scale * zoom / SCALE_DENOMINATOR);
 	// on both grids: whole logical pixels after zoom
 	int32_t step = scale_step(drawn);
@@ -183,4 +189,49 @@ void ui_zoom(const struct ui_rect *area, uint32_t scale, struct ui_view *view) {
 		.scale = drawn,
 		.step = step,
 	};
+}
+
+static bool card_fits(const struct ui_view *view) {
+	const struct ui_theme *t = &ui_theme;
+	return view->area.width >= round_up(t->card_width, view->step) &&
+	       view->area.height >=
+		       round_up(t->card_overhang + t->card_height, view->step);
+}
+
+// the controls besides the card; the clock and the pills may give way
+static unsigned controls(
+	const struct ui_content *content, const struct ui_view *view) {
+	static const enum ui_part parts[] = {UI_USERS, UI_POWER};
+	unsigned placed = 0;
+	for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+		struct ui_rect rect;
+		if (ui_shows(content, parts[i]) &&
+			ui_place(content, parts[i], view->area.width,
+				view->area.height, view->step, &rect)) {
+			placed |= 1U << i;
+		}
+	}
+	return placed;
+}
+
+// the largest zoom up to the wanted one that draws on whole pixels, leaves
+// the card whole and keeps the switcher and power buttons zoom 1 shows
+void ui_zoom(const struct ui_content *content, const struct ui_rect *area,
+	uint32_t scale, struct ui_view *view) {
+	struct ui_view base;
+	view_at(area, scale, SCALE_DENOMINATOR, &base);
+	unsigned keep = controls(content, &base);
+	uint32_t percent = (uint32_t)content->config->output.zoom;
+	for (int64_t zoom = zoom_wanted(area, percent);
+		zoom > SCALE_DENOMINATOR; zoom--) {
+		if (!drawable(zoom, scale)) {
+			continue;
+		}
+		view_at(area, scale, (uint32_t)zoom, view);
+		if (card_fits(view) &&
+			(controls(content, view) & keep) == keep) {
+			return;
+		}
+	}
+	*view = base;
 }

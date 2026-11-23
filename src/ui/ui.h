@@ -152,8 +152,10 @@ struct ui_view {
 	int32_t step;
 };
 
-// area is in logical pixels on the window, on its physical grid
-void ui_zoom(const struct ui_rect *area, uint32_t scale, struct ui_view *view);
+// area is in logical pixels on the window, on its physical grid, the zoom
+// follows output.zoom
+void ui_zoom(const struct ui_content *content, const struct ui_rect *area,
+	uint32_t scale, struct ui_view *view);
 
 // starts the clock when a line of it shows; logs failures
 void ui_content_start(struct ui_content *content, struct clock *clock);

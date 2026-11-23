@@ -28,10 +28,11 @@ static int32_t logical(int32_t physical, uint32_t scale) {
 }
 
 // the whole window, as on one output
-static void view_of(const struct preview *preview, struct ui_view *view) {
+static void view_of(const struct ui_content *content,
+	const struct preview *preview, struct ui_view *view) {
 	struct ui_rect area = {0, 0, logical(preview->width, preview->scale),
 		logical(preview->height, preview->scale)};
-	ui_zoom(&area, preview->scale, view);
+	ui_zoom(content, &area, preview->scale, view);
 }
 
 // clipped to the part's box, as its own buffer would be
@@ -58,7 +59,7 @@ static bool draw_part(struct ui *ui, enum ui_part part, cairo_t *cr,
 static cairo_surface_t *paint_background(const struct ui_content *content,
 	const struct preview *preview, struct frost *frost) {
 	struct ui_view view;
-	view_of(preview, &view);
+	view_of(content, preview, &view);
 	struct ui_rect card;
 	struct frost_card spec;
 	if (!ui_place(content, UI_CARD, view.area.width, view.area.height,
@@ -90,7 +91,7 @@ static bool draw(cairo_t *cr, const struct ui_content *content,
 		cairo_paint(cr);
 	}
 	struct ui_view view;
-	view_of(preview, &view);
+	view_of(content, preview, &view);
 	struct ui *ui = ui_create(content, view.scale);
 	if (!ui) {
 		return false;

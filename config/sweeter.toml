@@ -130,6 +130,11 @@ reveal_toggle = true
 # a name not found, picks the largest output, then the leftmost. The
 # background covers them all
 main = ""
+# How large the UI is, in percent: 0 sizes it as on a 1080p screen (larger
+# on a larger output), 100 or less never enlarges it, up to 300 enlarges it
+# by the nearest third or quarter. Too large for the screen, it drops to
+# the largest that keeps the card, the user switcher and the power buttons
+zoom = 0
 
 [status]
 # The battery's level in the top right corner, on a machine with one: the

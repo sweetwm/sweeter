@@ -65,7 +65,7 @@ static void set_view(struct window *window, uint32_t scale) {
 		window->shown_height, scale, &area);
 	window->outputs_seen = window->outputs->generation;
 	struct ui_view view;
-	ui_zoom(&area, scale, &view);
+	ui_zoom(window->ui->content, &area, scale, &view);
 	if (same_view(&view, &window->view)) {
 		return;
 	}

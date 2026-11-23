@@ -25,6 +25,7 @@ const char args_usage[] =
 	"  --user LOGIN      Same as --set accounts.default=LOGIN\n"
 	"  --session NAME    Same as --set session.default=NAME\n"
 	"  --output NAME     Same as --set output.main=NAME\n"
+	"  --zoom PERCENT    Same as --set output.zoom=PERCENT\n"
 	"  --check           Report problems with the config, then exit\n"
 	"  --preview FILE    Draw the screen to a PNG instead of running\n"
 	"  --size WxH        Output size in pixels for --preview "
@@ -57,6 +58,7 @@ static const struct alias aliases[] = {
 	{"--user", "accounts.default"},
 	{"--session", "session.default"},
 	{"--output", "output.main"},
+	{"--zoom", "output.zoom"},
 };
 
 static bool is(const char *arg, const char *short_name, const char *name) {

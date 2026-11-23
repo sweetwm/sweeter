@@ -90,6 +90,10 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 	The output that shows the card when the window spans several, such as
 	_HDMI-A-1_. Default _""_, the largest.
 
+*output.zoom*
+	The UI's size in percent, up to _300_; _100_ or less never enlarges
+	it. Default _0_, as on a 1920x1080 screen.
+
 # STATUS
 
 *status.battery*

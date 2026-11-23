@@ -14,7 +14,9 @@ void ui_content_start(struct ui_content *content, struct clock *clock) {
 	content->clock = clock;
 	const char *time = config->clock.enabled ? config->clock.format : NULL;
 	const char *date = config->date.enabled ? config->date.format : NULL;
-	if ((time || date) && !clock_start(clock, time, date)) {
+	// the timer runs with no line shown: its tick also reads the lid, the
+	// battery and Wi-Fi
+	if (!clock_start(clock, time, date) && (time || date)) {
 		log_warn("showing no clock");
 	}
 }

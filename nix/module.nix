@@ -28,6 +28,8 @@ let
     XKB_DEFAULT_OPTIONS = xkb.options;
     XKB_DEFAULT_MODEL = xkb.model;
   };
+  # NixOS always has logind; this skips libseat's seatd probe and its log
+  seatEnv = lib.optionalAttrs (!config.services.seatd.enable) { LIBSEAT_BACKEND = "logind"; };
 in
 {
   options.services.sweeter = {
@@ -77,8 +79,9 @@ in
       };
       description = ''
         Environment variables for cage and the greeter. The keyboard comes
-        from services.xserver.xkb as XKB_DEFAULT_* variables; one set here
-        wins.
+        from services.xserver.xkb as XKB_DEFAULT_* variables, and
+        LIBSEAT_BACKEND is logind unless services.seatd is enabled; one set
+        here wins.
       '';
     };
 
@@ -99,7 +102,7 @@ in
       settings.default_session.command = lib.escapeShellArgs (
         [ "env" ]
         ++ lib.mapAttrsToList (name: value: "${name}=${value}") (
-          { XDG_DATA_DIRS = "/etc/sweeter/sessions"; } // xkbEnv // cfg.environment
+          { XDG_DATA_DIRS = "/etc/sweeter/sessions"; } // seatEnv // xkbEnv // cfg.environment
         )
         ++ [
           (lib.getExe pkgs.cage)

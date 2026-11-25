@@ -91,6 +91,13 @@ void input_press_power(struct input *input, size_t button) {
 	input->changed |= input->power->failed != failed;
 }
 
+void input_hover_user(struct input *input, int index) {
+	if (index != input->user_hover) {
+		input->user_hover = index;
+		input->users_changed = true;
+	}
+}
+
 void input_hover_power(struct input *input, int button) {
 	if (button != input->power_hover) {
 		input->power_hover = button;

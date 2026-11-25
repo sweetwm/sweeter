@@ -27,7 +27,7 @@ enum input_focus {
 };
 
 enum {
-	// the button the pointer is on: none
+	// the avatar or button the pointer is on: none
 	INPUT_HOVER_NONE = -1,
 	INPUT_LAYOUT_SIZE = 64,
 };
@@ -53,6 +53,9 @@ struct input {
 	size_t highlight;
 	size_t user_highlight;
 	size_t power_highlight;
+	// the pointer's ring, apart from the focus so Enter never follows it
+	bool session_hover;
+	int user_hover;
 	int power_hover;
 	// the keymap's layouts, and the active one's code or name as plain text
 	uint32_t layouts;
@@ -61,7 +64,7 @@ struct input {
 	bool changed;
 	// the menu opened, closed or moved its highlight
 	bool menu_changed;
-	// the switcher's focus or highlight moved
+	// the switcher's focus, highlight or hover moved
 	bool users_changed;
 	// the power corner's focus, highlight, hover or confirm changed
 	bool power_changed;
@@ -113,6 +116,15 @@ void input_pick_user(struct input *input, size_t index);
 
 // the switcher's item for the conversation's login
 size_t input_user_shown(const struct input *input);
+
+// the pointer moved onto the selector or off it
+void input_hover_session(struct input *input, bool on);
+
+// the pointer moved onto a menu row, which takes the highlight
+void input_hover_menu(struct input *input, size_t index);
+
+// the pointer moved onto an avatar, or off them with INPUT_HOVER_NONE
+void input_hover_user(struct input *input, int index);
 
 // the pointer moved onto a power button, or off them with INPUT_HOVER_NONE
 void input_hover_power(struct input *input, int button);

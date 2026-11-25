@@ -89,7 +89,8 @@ void ui_draw_users(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	bool focused = input->focus == INPUT_FOCUS_USERS;
 	for (size_t i = 0; i <= count; i++) {
 		draw_disc(ui, cr, i, i == shown,
-			focused && i == input->user_highlight);
+			(focused && i == input->user_highlight) ||
+				(int)i == input->user_hover);
 	}
 	ui_set_source(cr, config->theme.muted, 1);
 	text_draw(cr, ui->user_label, label_left, bottom / 2);

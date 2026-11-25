@@ -269,6 +269,7 @@ int app_preview(const struct config *config, const char *notice,
 		.user_highlight = users.count,
 		// the middle button, reboot by default
 		.power_highlight = power.count / 2,
+		.user_hover = INPUT_HOVER_NONE,
 		.power_hover = state == PREVIEW_CONFIRM && power.count > 0
 				       ? (int)power.count - 1
 				       : INPUT_HOVER_NONE,

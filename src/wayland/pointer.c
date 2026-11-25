@@ -43,10 +43,18 @@ static enum ui_hit hit(const struct pointer *pointer, size_t *item) {
 		window, pointer->surface, pointer->x, pointer->y, item);
 }
 
-// the power buttons show a hover state and a tooltip; the rest only a shape
+// the selector, the avatars and the power buttons light up, a menu row
+// takes the highlight; the rest show only a shape
 static void hover(struct pointer *pointer, enum ui_hit over, size_t item) {
-	input_hover_power(pointer->display->input,
-		over == UI_HIT_POWER ? (int)item : INPUT_HOVER_NONE);
+	struct input *input = pointer->display->input;
+	input_hover_session(input, over == UI_HIT_SELECTOR);
+	input_hover_user(
+		input, over == UI_HIT_USER ? (int)item : INPUT_HOVER_NONE);
+	input_hover_power(
+		input, over == UI_HIT_POWER ? (int)item : INPUT_HOVER_NONE);
+	if (over == UI_HIT_MENU_ITEM) {
+		input_hover_menu(input, item);
+	}
 }
 
 static void set_shape(struct pointer *pointer, enum ui_hit over) {
@@ -138,7 +146,7 @@ static void pointer_leave(void *data, struct wl_pointer *wl, uint32_t serial,
 }
 
 // the shape changes only on crossing a control's edge, the hover state on
-// crossing a power button's
+// crossing a lit control's
 static void pointer_motion(void *data, struct wl_pointer *wl, uint32_t time,
 	wl_fixed_t x, wl_fixed_t y) {
 	(void)wl;

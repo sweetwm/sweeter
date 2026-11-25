@@ -52,7 +52,8 @@ void ui_draw_selector(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	double right = scale_physical(scale, box.x + box.width);
 	double bottom = scale_physical(scale, box.y + box.height);
 	double radius = (bottom - top) / 2;
-	bool focused = content->input->focus == INPUT_FOCUS_SESSION;
+	bool focused = content->input->focus == INPUT_FOCUS_SESSION ||
+		       content->input->session_hover;
 	if (focused) {
 		ui_glow(cr, left, top, right, bottom, scale,
 			config->theme.accent);

@@ -45,6 +45,7 @@ bool input_init(struct input *input, struct conversation *conversation,
 		.sessions = sessions,
 		.users = users,
 		.power = power,
+		.user_hover = INPUT_HOVER_NONE,
 		.power_hover = INPUT_HOVER_NONE,
 		.repeat_fd = -1,
 	};
@@ -151,6 +152,21 @@ void input_choose(struct input *input, size_t index) {
 		input->sessions->picked = input->conversation->user_length == 0;
 	}
 	input_close_menu(input);
+}
+
+void input_hover_session(struct input *input, bool on) {
+	if (on != input->session_hover) {
+		input->session_hover = on;
+		input->changed = true;
+	}
+}
+
+void input_hover_menu(struct input *input, size_t index) {
+	if (input->menu_open && index < input->sessions->count &&
+		index != input->highlight) {
+		input->highlight = index;
+		input->menu_changed = true;
+	}
 }
 
 // true when the highlight moved, so a held arrow repeats

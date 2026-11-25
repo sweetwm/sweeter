@@ -99,7 +99,7 @@ in
       settings.default_session.command = lib.escapeShellArgs (
         [ "env" ]
         ++ lib.mapAttrsToList (name: value: "${name}=${value}") (
-          { XDG_DATA_DIRS = dataDirs; } // xkbEnv // cfg.environment
+          { XDG_DATA_DIRS = "/etc/sweeter/sessions"; } // xkbEnv // cfg.environment
         )
         ++ [
           (lib.getExe pkgs.cage)
@@ -116,6 +116,9 @@ in
     };
 
     environment.etc."sweeter/config.toml".source = configFile;
+    # greetd keeps its command until a reboot, so it names this link, which
+    # every switch moves to the new sessions
+    environment.etc."sweeter/sessions".source = dataDirs;
     environment.systemPackages = [ cfg.package ];
     fonts.packages = cfg.fontPackages;
 

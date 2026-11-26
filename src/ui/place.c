@@ -111,8 +111,6 @@ size_t ui_menu_rows(
 	return rows;
 }
 
-// beside the card at the selector, as in the mockup, when that fits;
-// otherwise over the card under the selector, raised to fit
 static bool place_menu(const struct ui_content *content,
 	const struct ui_rect *card, int32_t width, int32_t height, int32_t step,
 	struct ui_rect *rect) {
@@ -125,9 +123,20 @@ static bool place_menu(const struct ui_content *content,
 		.width = round_up(t->menu_gap + t->menu_width, step),
 		.height = round_up(want, step),
 	};
-	if (rect->x + rect->width <= width &&
-		rect->y + rect->height <= height) {
-		return true;
+	if (rect->x + rect->width <= width) {
+		if (rect->y + rect->height <= height) {
+			return true;
+		}
+		// too tall to hang from the selector: raised to end with the
+		// card, clear of the power buttons, with no line
+		int32_t top = card->y + card->height - rect->height;
+		if (top >= 0) {
+			rect->x = round_up(
+				card->x + card->width + t->menu_gap, step);
+			rect->width = fit(t->menu_width, width, step);
+			rect->y = top;
+			return true;
+		}
 	}
 	// never as wide as the side placement, which has the connector
 	rect->width = fit(t->menu_width, width, step);

@@ -90,7 +90,14 @@ ignored.
 *--preview-state* _STATE_
 	What *--preview* shows: _idle_, _typing_, _revealed_, _visible_,
 	_checking_, _failed_, _caps_, _info_, _error_, _offline_, _menu_,
-	_users_, _power_, _confirm_, _charging_, _low_ or _full_.
+	_users_, _power_ or _confirm_.
+
+*--preview-battery* _PERCENT_[,charging] | none
+	A sample battery for *--preview*. Default: the machine's own.
+
+*--preview-wifi* _ARCS_ | none
+	A sample Wi-Fi for *--preview*, _0_ (not connected) to _3_ lit arcs.
+	Default: the machine's own.
 
 *-h*, *--help*
 	Print help and exit.

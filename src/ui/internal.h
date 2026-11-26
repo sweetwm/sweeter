@@ -44,8 +44,6 @@ struct ui_theme {
 	int32_t initials_size;
 	double name_centre;
 	int32_t name_size;
-	double login_centre;
-	int32_t login_size;
 	int32_t field_top;
 	int32_t field_height;
 	double field_border;

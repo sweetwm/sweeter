@@ -1,5 +1,4 @@
 #include <math.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "accounts/avatar.h"
@@ -151,7 +150,7 @@ static void draw_avatar(struct ui *ui, cairo_t *cr, int32_t width) {
 	draw_face(ui, cr, x, y, face, (int32_t)round(2 * face));
 }
 
-static void draw_names(struct ui *ui, cairo_t *cr, int32_t width) {
+static void draw_name(struct ui *ui, cairo_t *cr, int32_t width) {
 	const struct ui_content *content = ui->content;
 	const struct config *config = content->config;
 	double s = scale_factor(ui->scale);
@@ -159,14 +158,6 @@ static void draw_names(struct ui *ui, cairo_t *cr, int32_t width) {
 	text_set(ui->name, user->login[0] ? user->name : "Other user");
 	ui_set_source(cr, config->theme.text, 1);
 	text_draw_centred(cr, ui->name, width, ui_theme.name_centre * s);
-	if (user->login[0]) {
-		char line[sizeof user->login + 1];
-		snprintf(line, sizeof line, "@%s", user->login);
-		text_set(ui->login, line);
-		ui_set_source(cr, config->theme.dim, 1);
-		text_draw_centred(
-			cr, ui->login, width, ui_theme.login_centre * s);
-	}
 }
 
 static const char *dots(struct ui *ui, const struct secret *secret) {
@@ -325,7 +316,7 @@ static void draw_field(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 void ui_draw_card(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	int32_t width = scale_physical(ui->scale, rect->width);
 	draw_avatar(ui, cr, width);
-	draw_names(ui, cr, width);
+	draw_name(ui, cr, width);
 	draw_field(ui, cr, rect);
 	ui_draw_selector(ui, cr, rect);
 	ui_draw_status(ui, cr, width);

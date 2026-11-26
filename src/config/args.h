@@ -10,6 +10,9 @@
 enum {
 	ARGS_OVERRIDE_MAX = 32,
 	ARGS_PREVIEW_SIZE_MAX = 8192,
+	// a preview's battery or Wi-Fi: the machine's own, or none at all
+	PREVIEW_STATUS_OWN = -2,
+	PREVIEW_STATUS_NONE = -1,
 };
 
 enum args_action {
@@ -38,9 +41,6 @@ enum preview_state {
 	PREVIEW_POWER,
 	// shut down hovered and waiting for its second press
 	PREVIEW_CONFIRM,
-	PREVIEW_CHARGING,
-	PREVIEW_LOW,
-	PREVIEW_FULL,
 	PREVIEW_STATES,
 };
 
@@ -53,6 +53,11 @@ struct preview {
 	int32_t width;
 	int32_t height;
 	uint32_t scale;
+	// a percent, or PREVIEW_STATUS_*
+	int32_t battery;
+	bool charging;
+	// lit arcs, 0 for not connected, or PREVIEW_STATUS_*
+	int32_t wifi;
 };
 
 struct args {

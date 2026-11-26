@@ -129,6 +129,8 @@ struct ui {
 	bool avatar_failed;
 	// a dot per code point, three bytes each
 	char dots[UI_DOTS_MAX * 3 + 1];
+	// ui_menu_lift at the current place, where the menu's line goes
+	int32_t menu_lift;
 };
 
 // one output's place in the compositor's space, in logical pixels
@@ -165,6 +167,10 @@ bool ui_shows(const struct ui_content *content, enum ui_part part);
 
 bool ui_place(const struct ui_content *content, enum ui_part part,
 	int32_t width, int32_t height, int32_t step, struct ui_rect *rect);
+
+// how far the menu part's top sits above the selector's row
+int32_t ui_menu_lift(const struct ui_content *content, int32_t width,
+	int32_t height, int32_t step);
 
 // the first call loads fontconfig, unless text_prepare already started it
 struct ui *ui_create(const struct ui_content *content, uint32_t scale);

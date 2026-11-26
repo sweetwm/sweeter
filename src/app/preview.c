@@ -96,6 +96,8 @@ static bool draw(cairo_t *cr, const struct ui_content *content,
 	if (!ui) {
 		return false;
 	}
+	ui->menu_lift = ui_menu_lift(
+		content, view.area.width, view.area.height, view.step);
 	bool ok = true;
 	for (int i = 0; ok && i < UI_PARTS; i++) {
 		ok = draw_part(ui, (enum ui_part)i, cr, &view);

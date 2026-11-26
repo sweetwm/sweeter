@@ -121,6 +121,13 @@ static bool place(struct window *window) {
 			return false;
 		}
 	}
+	const struct ui_view *view = &window->view;
+	int32_t lift = ui_menu_lift(window->ui->content, view->area.width,
+		view->area.height, view->step);
+	if (lift != window->ui->menu_lift) {
+		window->ui->menu_lift = lift;
+		window_mark_dirty(window, UI_MENU);
+	}
 	if (moved) {
 		wl_surface_commit(window->surface);
 	}

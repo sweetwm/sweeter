@@ -145,8 +145,8 @@ static void draw_connector(const struct ui *ui, cairo_t *cr, double length) {
 	const struct ui_theme *t = &ui_theme;
 	double s = scale_factor(ui->scale);
 	double line = fmax(1, round(s));
-	double y =
-		round((t->menu_raise + t->session_height / 2.0) * s) + line / 2;
+	double row = ui->menu_lift + t->menu_raise + t->session_height / 2.0;
+	double y = round(row * s) + line / 2;
 	double dash = 3 * s;
 	cairo_save(cr);
 	cairo_set_dash(cr, &dash, 1, 0);

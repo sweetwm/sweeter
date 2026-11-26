@@ -128,12 +128,9 @@ static bool place_menu(const struct ui_content *content,
 			return true;
 		}
 		// too tall to hang from the selector: raised to end with the
-		// card, clear of the power buttons, with no line
+		// card, clear of the power buttons
 		int32_t top = card->y + card->height - rect->height;
 		if (top >= 0) {
-			rect->x = round_up(
-				card->x + card->width + t->menu_gap, step);
-			rect->width = fit(t->menu_width, width, step);
 			rect->y = top;
 			return true;
 		}
@@ -155,6 +152,18 @@ static bool place_menu(const struct ui_content *content,
 	}
 	size_t first = 0;
 	return ui_menu_rows(content, rect->height, &first) > 0;
+}
+
+int32_t ui_menu_lift(const struct ui_content *content, int32_t width,
+	int32_t height, int32_t step) {
+	struct ui_rect card;
+	struct ui_rect menu;
+	if (!ui_place(content, UI_CARD, width, height, step, &card) ||
+		!ui_place(content, UI_MENU, width, height, step, &menu)) {
+		return 0;
+	}
+	const struct ui_theme *t = &ui_theme;
+	return snap(card.y + t->session_top - t->menu_raise, step) - menu.y;
 }
 
 static int32_t users_width(size_t count) {

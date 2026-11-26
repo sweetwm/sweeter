@@ -104,7 +104,6 @@ struct ui {
 	PangoLayout *time;
 	PangoLayout *date;
 	PangoLayout *name;
-	PangoLayout *login;
 	PangoLayout *initials;
 	// a placeholder, a prompt, or text shown as typed
 	PangoLayout *entry;

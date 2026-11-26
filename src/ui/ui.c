@@ -35,7 +35,6 @@ static void set_fonts(struct ui *ui) {
 	double column = (ui_theme.card_width - 2 * ui_theme.card_padding) * s;
 	text_set_font(ui->name, font, ui_theme.name_size * s, column);
 	text_set_weight(ui->name, PANGO_WEIGHT_SEMIBOLD);
-	text_set_font(ui->login, font, ui_theme.login_size * s, column);
 	text_set_font(ui->initials, font, ui_theme.initials_size * s,
 		ui_theme.avatar_size * s);
 	text_set_weight(ui->initials, PANGO_WEIGHT_SEMIBOLD);
@@ -73,8 +72,8 @@ static void set_fonts(struct ui *ui) {
 
 // the one list of the UI's text layouts, NULL past the last
 static PangoLayout **layout(struct ui *ui, size_t i) {
-	PangoLayout **all[] = {&ui->time, &ui->date, &ui->name, &ui->login,
-		&ui->initials, &ui->entry, &ui->mask, &ui->status, &ui->session,
+	PangoLayout **all[] = {&ui->time, &ui->date, &ui->name, &ui->initials,
+		&ui->entry, &ui->mask, &ui->status, &ui->session,
 		&ui->menu_head, &ui->menu_item, &ui->menu_tile, &ui->menu_tag,
 		&ui->user_initial, &ui->user_label, &ui->tip, &ui->host,
 		&ui->layout_name, &ui->battery};

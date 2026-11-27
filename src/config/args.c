@@ -6,6 +6,7 @@
 
 #include "log.h"
 #include "net/wifi.h"
+#include "utf8.h"
 #include "wayland/scale.h"
 
 const char args_usage[] =
@@ -42,6 +43,8 @@ const char args_usage[] =
 	"  --preview-wifi ARCS\n"
 	"                    A sample Wi-Fi for --preview: 0 to 3 lit arcs,\n"
 	"                    0 meaning not connected, or none\n"
+	"  --preview-sessions NAME[,NAME...]\n"
+	"                    Sample sessions for --preview's menu, in order\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
@@ -186,6 +189,38 @@ static void parse_wifi(struct args *args, const char *flag, const char *text) {
 	args->ok = false;
 }
 
+static void parse_sessions(
+	struct args *args, const char *flag, const char *text) {
+	char names[SESSIONS_MAX][ENTRY_TEXT_SIZE];
+	size_t count = 0;
+	for (const char *at = text;; count++) {
+		const char *comma = strchr(at, ',');
+		size_t length = comma ? (size_t)(comma - at) : strlen(at);
+		while (length > 0 && *at == ' ') {
+			at++;
+			length--;
+		}
+		while (length > 0 && at[length - 1] == ' ') {
+			length--;
+		}
+		if (count == SESSIONS_MAX ||
+			!utf8_copy_plain(names[count], sizeof names[count], at,
+				length)) {
+			log_error("%s: expected 1 to %d names, separated by "
+				  "commas; ignoring it",
+				flag, SESSIONS_MAX);
+			args->ok = false;
+			return;
+		}
+		if (!comma) {
+			break;
+		}
+		at = comma + 1;
+	}
+	memcpy(args->preview.session_names, names, sizeof names);
+	args->preview.session_count = count + 1;
+}
+
 static void set(struct args *args, const char *flag, const char *value) {
 	const char *equals = strchr(value, '=');
 	if (!equals || equals == value) {
@@ -213,6 +248,8 @@ static void parse_valued(
 		parse_battery(args, flag, value);
 	} else if (strcmp(flag, "--preview-wifi") == 0) {
 		parse_wifi(args, flag, value);
+	} else if (strcmp(flag, "--preview-sessions") == 0) {
+		parse_sessions(args, flag, value);
 	} else if (strcmp(flag, "--set") == 0) {
 		set(args, flag, value);
 	} else {
@@ -224,7 +261,7 @@ static void parse_valued(
 static bool takes_value(const char *flag) {
 	static const char *const flags[] = {"--config", "--set", "--preview",
 		"--size", "--scale", "--preview-state", "--preview-battery",
-		"--preview-wifi"};
+		"--preview-wifi", "--preview-sessions"};
 	for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) {
 		if (strcmp(flag, flags[i]) == 0) {
 			return true;

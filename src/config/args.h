@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "config/config.h"
+#include "sessions/sessions.h"
 
 enum {
 	ARGS_OVERRIDE_MAX = 32,
@@ -58,6 +59,9 @@ struct preview {
 	bool charging;
 	// lit arcs, 0 for not connected, or PREVIEW_STATUS_*
 	int32_t wifi;
+	// menu names in order, else the sessions found
+	char session_names[SESSIONS_MAX][ENTRY_TEXT_SIZE];
+	size_t session_count;
 };
 
 struct args {

@@ -99,6 +99,10 @@ ignored.
 	A sample Wi-Fi for *--preview*, _0_ (not connected) to _3_ lit arcs.
 	Default: the machine's own.
 
+*--preview-sessions* _NAME_[,_NAME_...]
+	Sample sessions for *--preview*'s menu, in this order, instead of the
+	ones installed. Default: the installed ones.
+
 *-h*, *--help*
 	Print help and exit.
 

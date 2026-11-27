@@ -218,9 +218,16 @@ int app_preview(const struct config *config, const char *notice,
 	secret_append(secret, sample(state), strlen(sample(state)));
 	// as greetd's environment would give them, so the menu is the real one
 	struct sessions sessions;
-	sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
-		config->session.command, config->session.default_session,
-		config->session.console);
+	if (preview->session_count > 0) {
+		sessions_sample(&sessions, preview->session_names,
+			preview->session_count, config->session.default_session,
+			config->session.console);
+	} else {
+		sessions_load(&sessions, getenv("XDG_DATA_DIRS"),
+			config->session.command,
+			config->session.default_session,
+			config->session.console);
+	}
 	// the machine's own users, as no state is read
 	struct users users;
 	users_load(&users, &config->accounts.hide);

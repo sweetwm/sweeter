@@ -217,6 +217,22 @@ bool sessions_load(struct sessions *sessions, const char *data_dirs,
 	return choose(sessions, preferred);
 }
 
+bool sessions_sample(struct sessions *sessions,
+	const char (*names)[ENTRY_TEXT_SIZE], size_t count,
+	const char *preferred, bool console) {
+	*sessions = (struct sessions){0};
+	for (size_t i = 0; i < count && i < SESSIONS_MAX; i++) {
+		struct session *session = &sessions->list[sessions->count++];
+		memcpy(session->id, names[i], sizeof session->id);
+		memcpy(session->entry.name, names[i],
+			sizeof session->entry.name);
+	}
+	if (console || sessions->count == 0) {
+		add_console(sessions);
+	}
+	return choose(sessions, preferred);
+}
+
 void sessions_remembered(struct sessions *sessions, const char *id) {
 	if (!id || !find(sessions, id, &sessions->chosen)) {
 		sessions->chosen = sessions->preferred;

@@ -35,6 +35,11 @@ struct sessions {
 bool sessions_load(struct sessions *sessions, const char *data_dirs,
 	const char *command, const char *preferred, bool console);
 
+// --preview's: the names in their order, then the console as configured
+bool sessions_sample(struct sessions *sessions,
+	const char (*names)[ENTRY_TEXT_SIZE], size_t count,
+	const char *preferred, bool console);
+
 // id's session when there is one, else the preferred; id may be NULL
 void sessions_remembered(struct sessions *sessions, const char *id);
 

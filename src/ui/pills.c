@@ -81,6 +81,16 @@ void ui_draw_status_pill(struct ui *ui, cairo_t *cr) {
 		config->theme.border);
 	double icon = t->pill_icon * s;
 	double x = t->pill_pad * s;
+	if (ui_shows_battery(content)) {
+		char label[8];
+		snprintf(label, sizeof label, "%d%%", (int)battery->percent);
+		text_set(ui->battery, label);
+		PangoRectangle logical;
+		pango_layout_get_extents(ui->battery, NULL, &logical);
+		x += (t->status_room * s -
+			     logical.width / (double)PANGO_SCALE) /
+		     2;
+	}
 	if (ui_shows_wifi(content)) {
 		draw_wifi(cr, config, content->wifi, x + icon / 2, bottom / 2,
 			icon);
@@ -99,15 +109,6 @@ void ui_draw_status_pill(struct ui *ui, cairo_t *cr) {
 		icon_battery_level(cr, x + icon / 2, bottom / 2, icon,
 			battery->percent / 100.0);
 	}
-	char label[8];
-	snprintf(label, sizeof label, "%d%%", (int)battery->percent);
-	text_set(ui->battery, label);
-	PangoRectangle logical;
-	pango_layout_get_extents(ui->battery, NULL, &logical);
-	double room = t->status_room * s;
-	double left = x + icon + t->status_gap * s;
 	ui_set_source(cr, config->theme.text, 1);
-	text_draw(cr, ui->battery,
-		left + (room - logical.width / (double)PANGO_SCALE) / 2,
-		bottom / 2);
+	text_draw(cr, ui->battery, x + icon + t->status_gap * s, bottom / 2);
 }

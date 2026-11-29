@@ -287,6 +287,7 @@ int app_preview(const struct config *config, const char *notice,
 	user_lookup(&user, conversation.user, conversation.user_length);
 	struct avatar avatar;
 	avatar_init(&avatar, config->accounts.avatar_dir, NULL);
+	avatar.file = preview->avatar;
 	avatar_show(&avatar, user.login);
 	struct clock clock = {.fd = -1};
 	struct ui_content content = {

@@ -103,6 +103,10 @@ ignored.
 	Sample sessions for *--preview*'s menu, in this order, instead of the
 	ones installed. Default: the installed ones.
 
+*--preview-avatar* _FILE_
+	The picture for *--preview*'s user, a PNG or JPEG, instead of the
+	user's own avatar.
+
 *-h*, *--help*
 	Print help and exit.
 

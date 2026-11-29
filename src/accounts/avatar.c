@@ -61,6 +61,10 @@ static enum file_result load_source(struct avatar *avatar, int i) {
 		cairo_surface_destroy(image);
 		result = avatar->made ? FILE_OK : FILE_FAILED;
 	}
+	// a login without a picture is normal, a given file that is gone is not
+	if (result == FILE_MISSING && i == 0) {
+		snprintf(error, AVATAR_ERROR_SIZE, "no such file");
+	}
 	free(data);
 	return result;
 }
@@ -78,6 +82,7 @@ static void run(struct worker_job *job) {
 
 // the paths hold the login, which may be typed, so they are never logged
 static const char *const sources[AVATAR_SOURCES] = {
+	"--preview-avatar",
 	"the AccountsService icon",
 	"accounts.avatar_dir",
 };
@@ -102,9 +107,20 @@ static bool load(struct avatar *avatar) {
 	if (!safe_name(avatar->login)) {
 		return false;
 	}
-	join(avatar->paths[0], "/var/lib/AccountsService/icons", avatar->login);
-	if (avatar->dir[0]) {
-		join(avatar->paths[1], avatar->dir, avatar->login);
+	if (avatar->file) {
+		int length = snprintf(
+			avatar->paths[0], PATH_MAX, "%s", avatar->file);
+		if (length < 0 || length >= PATH_MAX) {
+			avatar->paths[0][0] = '\0';
+			snprintf(avatar->errors[0], AVATAR_ERROR_SIZE,
+				"path too long");
+		}
+	} else {
+		join(avatar->paths[1], "/var/lib/AccountsService/icons",
+			avatar->login);
+		if (avatar->dir[0]) {
+			join(avatar->paths[2], avatar->dir, avatar->login);
+		}
 	}
 	if (avatar->worker && avatar->worker->fd >= 0) {
 		avatar->busy = true;

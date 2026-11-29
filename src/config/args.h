@@ -62,6 +62,8 @@ struct preview {
 	// menu names in order, else the sessions found
 	char session_names[SESSIONS_MAX][ENTRY_TEXT_SIZE];
 	size_t session_count;
+	// the picture for every login, else the usual sources
+	const char *avatar;
 };
 
 struct args {

@@ -8,8 +8,8 @@
 #include "app/worker.h"
 
 enum {
-	// AccountsService, then accounts.avatar_dir
-	AVATAR_SOURCES = 2,
+	// --preview-avatar, else AccountsService, then accounts.avatar_dir
+	AVATAR_SOURCES = 3,
 	AVATAR_IMAGE_SIZE = 512,
 	AVATAR_ERROR_SIZE = 256,
 };
@@ -20,6 +20,8 @@ struct avatar {
 	// NULL loads in the foreground, as the preview does
 	struct worker *worker;
 	const char *dir;
+	// the one picture tried for every login, or NULL
+	const char *file;
 	// the login whose picture shows, or will once loaded
 	char login[LOGIN_NAME_MAX];
 	// the job is with the worker, which owns everything below until then
@@ -33,7 +35,7 @@ struct avatar {
 	unsigned generation;
 };
 
-// dir must outlive the avatar
+// dir and file must outlive the avatar
 void avatar_init(struct avatar *avatar, const char *dir, struct worker *worker);
 
 // main thread: shows login's picture once loaded, none for an empty login;

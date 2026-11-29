@@ -45,6 +45,8 @@ const char args_usage[] =
 	"                    0 meaning not connected, or none\n"
 	"  --preview-sessions NAME[,NAME...]\n"
 	"                    Sample sessions for --preview's menu, in order\n"
+	"  --preview-avatar FILE\n"
+	"                    The avatar picture for --preview's user\n"
 	"  -h, --help        Print help\n"
 	"  -v, --version     Print version\n";
 
@@ -250,6 +252,8 @@ static void parse_valued(
 		parse_wifi(args, flag, value);
 	} else if (strcmp(flag, "--preview-sessions") == 0) {
 		parse_sessions(args, flag, value);
+	} else if (strcmp(flag, "--preview-avatar") == 0) {
+		args->preview.avatar = value;
 	} else if (strcmp(flag, "--set") == 0) {
 		set(args, flag, value);
 	} else {
@@ -261,7 +265,7 @@ static void parse_valued(
 static bool takes_value(const char *flag) {
 	static const char *const flags[] = {"--config", "--set", "--preview",
 		"--size", "--scale", "--preview-state", "--preview-battery",
-		"--preview-wifi", "--preview-sessions"};
+		"--preview-wifi", "--preview-sessions", "--preview-avatar"};
 	for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) {
 		if (strcmp(flag, flags[i]) == 0) {
 			return true;

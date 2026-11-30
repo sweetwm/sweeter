@@ -149,6 +149,8 @@ struct config {
 		struct color muted;
 		struct color dim;
 		struct color panel;
+		// the session menu's fill; nothing blurs behind it
+		struct color menu;
 		struct color border;
 		struct color field;
 		struct color accent;

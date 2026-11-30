@@ -111,10 +111,7 @@ static void draw_tip(
 	double left = fmax(0, fmin(round(centre - width / 2), part - width));
 	double bottom = scale_physical(scale, button_top(rect) - t->tip_gap);
 	double top = bottom - scale_physical(scale, t->tip_height);
-	// opaque, as the menu: nothing is blurred behind it
-	struct color panel = config->theme.panel;
-	panel.alpha = 0xff;
-	ui_pill(cr, left, top, left + width, bottom, scale, panel,
+	ui_pill(cr, left, top, left + width, bottom, scale, config->theme.menu,
 		config->theme.border);
 	ui_set_source(cr, armed ? config->theme.error : config->theme.text, 1);
 	text_draw(cr, ui->tip, left + t->tip_pad * s, (top + bottom) / 2);

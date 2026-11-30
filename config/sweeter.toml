@@ -154,7 +154,8 @@ text = "#e6e8ee"
 muted = "#9aa1b0"
 dim = "#6c7385"
 panel = "#282c369e"
-# The session menu's fill; a see-through one shows the card it covers
+# The session menu's and the power tooltip's fill; a see-through one
+# shows the card it covers
 menu = "#282c36ff"
 border = "#ffffff14"
 field = "#1f2229"

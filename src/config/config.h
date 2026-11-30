@@ -149,7 +149,7 @@ struct config {
 		struct color muted;
 		struct color dim;
 		struct color panel;
-		// the session menu's fill; nothing blurs behind it
+		// the session menu and power tooltip; nothing blurs behind them
 		struct color menu;
 		struct color border;
 		struct color field;

@@ -147,7 +147,7 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 	_"#ffffff14"_, _"#1f2229"_.
 
 *theme.menu*
-	The session menu's fill. Default _"#282c36ff"_.
+	The session menu's and the power tooltip's fill. Default _"#282c36ff"_.
 
 *theme.accent*, *theme.accent2*
 	The accent gradient. Defaults _"#7aa2f7"_ and _"#9d8cf5"_.

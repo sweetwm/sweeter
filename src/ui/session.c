@@ -177,10 +177,7 @@ void ui_draw_menu(struct ui *ui, cairo_t *cr, const struct ui_rect *rect) {
 	}
 	double radius = t->menu_radius * s;
 	ui_rounded(cr, left, 0, right, bottom, radius);
-	// opaque: with no blur behind it, the card it may cover would show
-	struct color panel = config->theme.panel;
-	panel.alpha = 0xff;
-	ui_set_source(cr, panel, 1);
+	ui_set_source(cr, config->theme.menu, 1);
 	cairo_fill(cr);
 	ui_set_source(cr, config->theme.border, 1);
 	outline(cr, left, 0, right, bottom, radius, fmax(1, round(s)));

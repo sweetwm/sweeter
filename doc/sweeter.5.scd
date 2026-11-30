@@ -146,6 +146,9 @@ Colours are _"#rrggbb"_ or _"#rrggbbaa"_. Paths are absolute.
 	The card's tint, edges and field. Defaults _"#282c369e"_,
 	_"#ffffff14"_, _"#1f2229"_.
 
+*theme.menu*
+	The session menu's fill. Default _"#282c36ff"_.
+
 *theme.accent*, *theme.accent2*
 	The accent gradient. Defaults _"#7aa2f7"_ and _"#9d8cf5"_.
 

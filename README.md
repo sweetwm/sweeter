@@ -7,7 +7,7 @@
 ![AUR Version](https://img.shields.io/aur/version/sweeter-bin?style=for-the-badge&labelColor=181825&color=b4befe)
 ![GitHub Repo stars](https://img.shields.io/github/stars/sweetwm/sweeter?style=for-the-badge&labelColor=181825&color=f9e2af)
 
-Modern and lightweight graphical greeter for greetd
+Modern and lightweight graphical greeter for greetd, part of the Sweets family
 
 [< Wiki >](https://sweetwm.org/docs/sweeter)
 
@@ -22,7 +22,8 @@ Modern and lightweight graphical greeter for greetd
 
 > [!IMPORTANT]
 > Sweeter is Wayland only. It runs inside a Wayland compositor such as cage
-> and starts Wayland sessions. Xorg and X11 sessions are not supported yet.
+> and starts any Wayland session, not only Sweets. Xorg and X11 sessions are
+> not supported yet.
 
 ## 🔥 Features
 
@@ -94,6 +95,32 @@ Add the flake to your inputs and enable its module:
 > The module sets up greetd with cage, the config, fonts and polkit for you.
 > Turn off any other display manager first (SDDM, GDM, LightDM). The keyboard
 > layout comes from `services.xserver.xkb`.
+
+#### Wallpaper and avatar (optional)
+
+Keep the files next to your config:
+
+```text
+assets/
+  wallpaper.jpg
+  avatars/
+    alice
+```
+
+Each avatar is a PNG or JPEG named after the login, with no extension.
+
+```nix
+services.sweeter.settings = {
+  background = {
+    mode = "image";
+    image.path = "${./assets/wallpaper.jpg}";
+  };
+  accounts.avatar_dir = "${./assets/avatars}";
+};
+```
+
+Nix copies them to the store, where the greeter user can read them. A missing
+file stops the build.
 
 ---
 
